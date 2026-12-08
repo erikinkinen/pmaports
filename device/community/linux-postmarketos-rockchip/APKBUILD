@@ -63,7 +63,6 @@ source="
 	$source
 	https://cdn.kernel.org/pub/linux/kernel/v${pkgver%%.*}.x/linux-$_kernver.tar.xz
 	rk3566-pinenote-support.patch
-	rk3566-pinenote-ultra-suspend.patch
 	rk3588-uconsole-support.patch
 	$_config
 "
@@ -114,7 +113,6 @@ sha512sums="
 c0f77e62fbc83d6e68231b20d13c5a75eecb0f951107a96e0787ef7dc676843c0e8f2f3e7b580be1d5569ce0a9e3a36c5c5dcdf5435dd39bd88719222e5834a3  linux-postmarketos-rockchip-7.3.8.patch.xz
 14b99ea7cc2adc0798a183ac5f3e184587f2496c3b2d1d53b625574389891c69e8be375b5d03875fe859b09ac9314aa15da604087274ba815671135bd6a0e590  linux-7.3.tar.xz
 9c0c4794b6b0e55f170e73d83575e3f174c88b7c494b8ff083371b54bc6b0a05afc3c77c0d215ffcdf1b3e8a5acd026a93e57f0035cf026ee2b915341510a0fa  rk3566-pinenote-support.patch
-bcb43e41178eceb20713720644afca63715d6a17a5c3fbd2b6cec43be173d2327e004f569deb953a2bd5a0566e1773a79ad5ad7ce5f30f3942d1e0978693cee8  rk3566-pinenote-ultra-suspend.patch
 b1ad7471b5801fd315996dc406bf89ec841e3e6b13c8a067f900d9740ca107c5df76795edf8e4aae1597ee2703674ba469d53a804ba61be083c135e6af161fc7  rk3588-uconsole-support.patch
 32fdd78bf2719fadf85a7881715cb53db70136055f5d6eb07f8fc7dc681fbfe08ef32741f868eca28cb1d59c1fa417d8d2802e22e34d49516c12bf405e3e2700  config-postmarketos-rockchip.aarch64
 "
