@@ -28,6 +28,7 @@ _pmb_recommends="
 	kio-extras
 	konsole
 	print-manager
+	qrca
 	spectacle
 	"
 
