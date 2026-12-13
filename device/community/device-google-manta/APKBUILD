@@ -3,7 +3,7 @@
 maintainer="Alexandre Marquet <tb@a-marquet.fr>"
 pkgname=device-google-manta
 pkgdesc="Google Nexus 10"
-pkgver=20
+pkgver=21
 pkgrel=0
 url="https://postmarketos.org"
 license="MIT"
@@ -21,11 +21,13 @@ depends="
 makedepends="devicepkg-dev"
 subpackages="
 	$pkgname-openrc
+	$pkgname-pmtest
 	$pkgname-kernel-stable:kernel_stable
 	$pkgname-kernel-mainline:kernel_mainline
 	$pkgname-kernel-exynos5:kernel_exynos5
 "
 source="
+	bootrr-google-manta
 	deviceinfo
 	modules-initfs
 	hwclock
@@ -85,7 +87,16 @@ openrc() {
 	replaces="openrc"
 }
 
+pmtest() {
+	depends="postmarketos-test-bootrr"
+	install_if="$pkgname=$pkgver-r$pkgrel postmarketos-mkinitfs-hook-ci"
+
+	install -Dm755 "$srcdir"/bootrr-google-manta \
+		"$subpkgdir"/usr/libexec/bootrr/boards/google,manta
+}
+
 sha512sums="
+d48b409cc8b9d56f76cf0381b527c27c679a136b469951c72449b6d4a53edc0a27065a530f70a30413b467aeffec5b9bee41a82b47d525360c4ec8b877e30bed  bootrr-google-manta
 a48d23e90e7ed26cb83d24c4daa1542465910a9c759377d337827d25e38ccbbf1112a5d6d653b8f78084474839e07678fa5a50c94d38841771ed61a5074c5c3a  deviceinfo
 f23fc05b7e1474ef631fecc2e3ceb1753fa7d5cd278b93e4abd83065828c6668152cca2fced02b6d36d4e12149c4463face0e1e5863a045d713794dcf74c5f70  modules-initfs
 8a9756c66bf1eacd6a9717abf772a198123391deac7e32a520666dd6f72c4c5b09d1a4791437c8902f62cf4b49106ace195d57082972b1cb4c843c8e1b065875  hwclock

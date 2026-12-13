@@ -1,0 +1,284 @@
+assert_cpufreq_enabled cpufreq-enabled 1
+assert_cpuidle_enabled cpuidle-enabled 1
+assert_driver_present "dma-pl330-driver-present" "dma-pl330"
+assert_device_present 10800000.dma-controller-probed "dma-pl330" 10800000.dma-controller
+assert_device_present 121b0000.dma-controller-probed "dma-pl330" 121b0000.dma-controller
+assert_device_present 11c10000.dma-controller-probed "dma-pl330" 11c10000.dma-controller
+assert_device_present 121a0000.dma-controller-probed "dma-pl330" 121a0000.dma-controller
+
+assert_driver_present "faux_driver-driver-present" "faux_driver"
+assert_device_present reg-dummy-probed "faux_driver" reg-dummy
+assert_device_present regulatory-probed "faux_driver" regulatory
+
+assert_driver_present "genpd_provider-driver-present" "genpd_provider"
+assert_device_present MAU-probed "genpd_provider" MAU
+assert_device_present GSC-probed "genpd_provider" GSC
+assert_device_present MFC-probed "genpd_provider" MFC
+assert_device_present G3D-probed "genpd_provider" G3D
+assert_device_present DISP1-probed "genpd_provider" DISP1
+
+assert_driver_present "gpio_stub_drv-driver-present" "gpio_stub_drv"
+assert_device_present gpiochip8-probed "gpio_stub_drv" gpiochip8
+assert_device_present gpiochip34-probed "gpio_stub_drv" gpiochip34
+assert_device_present gpiochip24-probed "gpio_stub_drv" gpiochip24
+assert_device_present gpiochip14-probed "gpio_stub_drv" gpiochip14
+assert_device_present gpiochip6-probed "gpio_stub_drv" gpiochip6
+assert_device_present gpiochip32-probed "gpio_stub_drv" gpiochip32
+assert_device_present gpiochip22-probed "gpio_stub_drv" gpiochip22
+assert_device_present gpiochip12-probed "gpio_stub_drv" gpiochip12
+assert_device_present gpiochip4-probed "gpio_stub_drv" gpiochip4
+assert_device_present gpiochip30-probed "gpio_stub_drv" gpiochip30
+assert_device_present gpiochip20-probed "gpio_stub_drv" gpiochip20
+assert_device_present gpiochip10-probed "gpio_stub_drv" gpiochip10
+assert_device_present gpiochip39-probed "gpio_stub_drv" gpiochip39
+assert_device_present gpiochip2-probed "gpio_stub_drv" gpiochip2
+assert_device_present gpiochip29-probed "gpio_stub_drv" gpiochip29
+assert_device_present gpiochip19-probed "gpio_stub_drv" gpiochip19
+assert_device_present gpiochip37-probed "gpio_stub_drv" gpiochip37
+assert_device_present gpiochip0-probed "gpio_stub_drv" gpiochip0
+assert_device_present gpiochip27-probed "gpio_stub_drv" gpiochip27
+assert_device_present gpiochip17-probed "gpio_stub_drv" gpiochip17
+assert_device_present gpiochip9-probed "gpio_stub_drv" gpiochip9
+assert_device_present gpiochip35-probed "gpio_stub_drv" gpiochip35
+assert_device_present gpiochip25-probed "gpio_stub_drv" gpiochip25
+assert_device_present gpiochip15-probed "gpio_stub_drv" gpiochip15
+assert_device_present gpiochip7-probed "gpio_stub_drv" gpiochip7
+assert_device_present gpiochip33-probed "gpio_stub_drv" gpiochip33
+assert_device_present gpiochip23-probed "gpio_stub_drv" gpiochip23
+assert_device_present gpiochip13-probed "gpio_stub_drv" gpiochip13
+assert_device_present gpiochip5-probed "gpio_stub_drv" gpiochip5
+assert_device_present gpiochip31-probed "gpio_stub_drv" gpiochip31
+assert_device_present gpiochip21-probed "gpio_stub_drv" gpiochip21
+assert_device_present gpiochip11-probed "gpio_stub_drv" gpiochip11
+assert_device_present gpiochip3-probed "gpio_stub_drv" gpiochip3
+assert_device_present gpiochip38-probed "gpio_stub_drv" gpiochip38
+assert_device_present gpiochip1-probed "gpio_stub_drv" gpiochip1
+assert_device_present gpiochip28-probed "gpio_stub_drv" gpiochip28
+assert_device_present gpiochip18-probed "gpio_stub_drv" gpiochip18
+assert_device_present gpiochip36-probed "gpio_stub_drv" gpiochip36
+assert_device_present gpiochip26-probed "gpio_stub_drv" gpiochip26
+assert_device_present gpiochip16-probed "gpio_stub_drv" gpiochip16
+
+assert_driver_present "dummy-driver-present" "dummy"
+assert_device_present 5-0006-probed "dummy" 5-0006
+
+assert_driver_present "max77686-driver-present" "max77686"
+assert_device_present 5-0009-probed "max77686" 5-0009
+
+assert_driver_present "mmcblk-driver-present" "mmcblk"
+assert_device_present mmc0:0001-probed "mmcblk" mmc0:0001
+
+assert_driver_present "alarmtimer-driver-present" "alarmtimer"
+assert_device_present alarmtimer.1.auto-probed "alarmtimer" alarmtimer.1.auto
+
+assert_driver_present "armv7-pmu-driver-present" "armv7-pmu"
+assert_device_present pmu-probed "armv7-pmu" pmu
+
+assert_driver_present "cpufreq-dt-driver-present" "cpufreq-dt"
+assert_device_present cpufreq-dt-probed "cpufreq-dt" cpufreq-dt
+
+# Broken in Exynos5
+#assert_driver_present "dw_dmac-driver-present" "dw_dmac"
+assert_driver_present "dw_mmc-driver-present" "dw_mmc"
+#assert_driver_present "dw_wdt-driver-present" "dw_wdt"
+#assert_driver_present "dwc-eth-dwmac-driver-present" "dwc-eth-dwmac"
+
+assert_driver_present "dwc2-driver-present" "dwc2"
+
+assert_driver_present "dwmmc_exynos-driver-present" "dwmmc_exynos"
+assert_device_present 12210000.mmc-probed "dwmmc_exynos" 12210000.mmc
+assert_device_present 12200000.mmc-probed "dwmmc_exynos" 12200000.mmc
+
+# Broken in Exynos5
+#assert_driver_present "efi-framebuffer-driver-present" "efi-framebuffer"
+#assert_driver_present "ehci-omap-driver-present" "ehci-omap"
+#assert_driver_present "ehci-platform-driver-present" "ehci-platform"
+
+assert_driver_present "exynos-audss-clk-driver-present" "exynos-audss-clk"
+assert_device_present 3810000.audss-clock-controller-probed "exynos-audss-clk" 3810000.audss-clock-controller
+
+assert_driver_present "exynos-chipid-driver-present" "exynos-chipid"
+assert_device_present 10000000.chipid-probed "exynos-chipid" 10000000.chipid
+
+assert_driver_present "exynos-clkout-driver-present" "exynos-clkout"
+assert_device_present exynos-clkout-probed "exynos-clkout" exynos-clkout
+
+assert_driver_present "exynos-dp-driver-present" "exynos-dp"
+
+assert_driver_present "exynos-dp-video-phy-driver-present" "exynos-dp-video-phy"
+assert_device_present 10040000.system-controller:dp-phy-probed "exynos-dp-video-phy" 10040000.system-controller:dp-phy
+
+assert_driver_present "exynos-drm-driver-present" "exynos-drm"
+assert_device_present exynos-drm-probed "exynos-drm" exynos-drm
+
+assert_driver_present "exynos-dsi-driver-present" "exynos-dsi"
+
+assert_driver_present "exynos-gsc-driver-present" "exynos-gsc"
+assert_device_present 13e20000.gsc-probed "exynos-gsc" 13e20000.gsc
+assert_device_present 13e30000.gsc-probed "exynos-gsc" 13e30000.gsc
+assert_device_present 13e00000.gsc-probed "exynos-gsc" 13e00000.gsc
+assert_device_present 13e10000.gsc-probed "exynos-gsc" 13e10000.gsc
+
+assert_driver_present "exynos-hdmi-driver-present" "exynos-hdmi"
+
+assert_driver_present "exynos-mipi-video-phy-driver-present" "exynos-mipi-video-phy"
+assert_device_present 10040000.system-controller:mipi-phy-probed "exynos-mipi-video-phy" 10040000.system-controller:mipi-phy
+
+assert_driver_present "exynos-mixer-driver-present" "exynos-mixer"
+assert_device_present 14450000.mixer-probed "exynos-mixer" 14450000.mixer
+
+assert_driver_present "exynos-pd-driver-present" "exynos-pd"
+assert_device_present 100440a0.power-domain-probed "exynos-pd" 100440a0.power-domain
+assert_device_present 10044060.power-domain-probed "exynos-pd" 10044060.power-domain
+assert_device_present 100440c0.power-domain-probed "exynos-pd" 100440c0.power-domain
+assert_device_present 10044040.power-domain-probed "exynos-pd" 10044040.power-domain
+assert_device_present 10044000.power-domain-probed "exynos-pd" 10044000.power-domain
+
+assert_driver_present "exynos-pmu-driver-present" "exynos-pmu"
+assert_device_present 10040000.system-controller-probed "exynos-pmu" 10040000.system-controller
+
+assert_driver_present "exynos-srom-driver-present" "exynos-srom"
+assert_device_present 12250000.memory-controller-probed "exynos-srom" 12250000.memory-controller
+
+assert_driver_present "exynos-sysmmu-driver-present" "exynos-sysmmu"
+assert_device_present 13270000.sysmmu-probed "exynos-sysmmu" 13270000.sysmmu
+assert_device_present 132a0000.sysmmu-probed "exynos-sysmmu" 132a0000.sysmmu
+assert_device_present 132f0000.sysmmu-probed "exynos-sysmmu" 132f0000.sysmmu
+assert_device_present 13c50000.sysmmu-probed "exynos-sysmmu" 13c50000.sysmmu
+assert_device_present 13e80000.sysmmu-probed "exynos-sysmmu" 13e80000.sysmmu
+assert_device_present 13eb0000.sysmmu-probed "exynos-sysmmu" 13eb0000.sysmmu
+assert_device_present 11200000.sysmmu-probed "exynos-sysmmu" 11200000.sysmmu
+assert_device_present 13280000.sysmmu-probed "exynos-sysmmu" 13280000.sysmmu
+assert_device_present 132b0000.sysmmu-probed "exynos-sysmmu" 132b0000.sysmmu
+assert_device_present 10a60000.sysmmu-probed "exynos-sysmmu" 10a60000.sysmmu
+assert_device_present 13e90000.sysmmu-probed "exynos-sysmmu" 13e90000.sysmmu
+assert_device_present 11210000.sysmmu-probed "exynos-sysmmu" 11210000.sysmmu
+assert_device_present 13290000.sysmmu-probed "exynos-sysmmu" 13290000.sysmmu
+assert_device_present 132c0000.sysmmu-probed "exynos-sysmmu" 132c0000.sysmmu
+assert_device_present 14640000.sysmmu-probed "exynos-sysmmu" 14640000.sysmmu
+assert_device_present 132d0000.sysmmu-probed "exynos-sysmmu" 132d0000.sysmmu
+assert_device_present 14650000.sysmmu-probed "exynos-sysmmu" 14650000.sysmmu
+assert_device_present 11d40000.sysmmu-probed "exynos-sysmmu" 11d40000.sysmmu
+assert_device_present 11f20000.sysmmu-probed "exynos-sysmmu" 11f20000.sysmmu
+assert_device_present 13260000.sysmmu-probed "exynos-sysmmu" 13260000.sysmmu
+assert_device_present 132e0000.sysmmu-probed "exynos-sysmmu" 132e0000.sysmmu
+assert_device_present 13c40000.sysmmu-probed "exynos-sysmmu" 13c40000.sysmmu
+assert_device_present 13ea0000.sysmmu-probed "exynos-sysmmu" 13ea0000.sysmmu
+
+assert_driver_present "exynos-tmu-driver-present" "exynos-tmu"
+assert_device_present 10060000.tmu-probed "exynos-tmu" 10060000.tmu
+
+assert_driver_present "exynos-trng-driver-present" "exynos-trng"
+assert_device_present 10830600.rng-probed "exynos-trng" 10830600.rng
+
+assert_driver_present "exynos5-clock-driver-present" "exynos5-clock"
+assert_device_present 10010000.clock-controller-probed "exynos5-clock" 10010000.clock-controller
+
+assert_driver_present "exynos5-subcmu-driver-present" "exynos5-subcmu"
+assert_device_present exynos5-subcmu.0.auto-probed "exynos5-subcmu" exynos5-subcmu.0.auto
+
+assert_driver_present "exynos_cpuidle-driver-present" "exynos_cpuidle"
+assert_device_present exynos_cpuidle-probed "exynos_cpuidle" exynos_cpuidle
+
+assert_driver_present "gpio-keys-driver-present" "gpio-keys"
+assert_device_present gpio-keys-probed "gpio-keys" gpio-keys
+
+assert_driver_present "leds-gpio-driver-present" "leds-gpio"
+assert_device_present flash-controller-probed "leds-gpio" flash-controller
+
+assert_driver_present "max77686-clk-driver-present" "max77686-clk"
+assert_device_present max77686-clk-probed "max77686-clk" max77686-clk
+
+assert_driver_present "max77686-pmic-driver-present" "max77686-pmic"
+assert_device_present max77686-pmic-probed "max77686-pmic" max77686-pmic
+
+assert_driver_present "max77686-rtc-driver-present" "max77686-rtc"
+assert_device_present max77686-rtc-probed "max77686-rtc" max77686-rtc
+
+assert_driver_present "reg-fixed-voltage-driver-present" "reg-fixed-voltage"
+assert_device_present regulator-bmp180-vdda-probed "reg-fixed-voltage" regulator-bmp180-vdda
+assert_device_present regulator-bmp180-vddd-probed "reg-fixed-voltage" regulator-bmp180-vddd
+
+assert_driver_present "s3c-i2c-driver-present" "s3c-i2c"
+assert_device_present 12c70000.i2c-probed "s3c-i2c" 12c70000.i2c
+assert_device_present 12cb0000.i2c-probed "s3c-i2c" 12cb0000.i2c
+assert_device_present 12c80000.i2c-probed "s3c-i2c" 12c80000.i2c
+
+assert_driver_present "s3c-rtc-driver-present" "s3c-rtc"
+assert_device_present 101e0000.rtc-probed "s3c-rtc" 101e0000.rtc
+
+assert_driver_present "s3c2410-wdt-driver-present" "s3c2410-wdt"
+assert_device_present 101d0000.watchdog-probed "s3c2410-wdt" 101d0000.watchdog
+
+assert_driver_present "s5p-mfc-driver-present" "s5p-mfc"
+assert_device_present 11000000.codec-probed "s5p-mfc" 11000000.codec
+
+assert_driver_present "s5p-secss-driver-present" "s5p-secss"
+assert_device_present 10830000.sss-probed "s5p-secss" 10830000.sss
+
+assert_driver_present "samsung-pinctrl-driver-present" "samsung-pinctrl"
+assert_device_present 11400000.pinctrl-probed "samsung-pinctrl" 11400000.pinctrl
+assert_device_present 3860000.pinctrl-probed "samsung-pinctrl" 3860000.pinctrl
+assert_device_present 10d10000.pinctrl-probed "samsung-pinctrl" 10d10000.pinctrl
+assert_device_present 13400000.pinctrl-probed "samsung-pinctrl" 13400000.pinctrl
+
+assert_driver_present "samsung-pwm-driver-present" "samsung-pwm"
+assert_device_present 12dd0000.pwm-probed "samsung-pwm" 12dd0000.pwm
+
+assert_driver_present "samsung-uart-driver-present" "samsung-uart"
+assert_device_present 12c00000.serial-probed "samsung-uart" 12c00000.serial
+assert_device_present 12c20000.serial-probed "samsung-uart" 12c20000.serial
+#Broken in Exynos5
+#assert_device_present 12c30000.serial-probed "samsung-uart" 12c30000.serial
+
+assert_driver_present "samsung-usb2-phy-driver-present" "samsung-usb2-phy"
+assert_device_present 12130000.phy-probed "samsung-usb2-phy" 12130000.phy
+
+assert_driver_present "serial8250-driver-present" "serial8250"
+assert_device_present serial8250-probed "serial8250" serial8250
+
+assert_driver_present "simple-pm-bus-driver-present" "simple-pm-bus"
+assert_device_present soc-probed "simple-pm-bus" soc
+
+assert_driver_present "sram-driver-present" "sram"
+assert_device_present 2020000.sram-probed "sram" 2020000.sram
+
+assert_driver_present "syscon-poweroff-driver-present" "syscon-poweroff"
+assert_device_present 10040000.system-controller:syscon-poweroff-probed "syscon-poweroff" 10040000.system-controller:syscon-poweroff
+
+assert_driver_present "syscon-reboot-driver-present" "syscon-reboot"
+assert_device_present 10040000.system-controller:syscon-reboot-probed "syscon-reboot" 10040000.system-controller:syscon-reboot
+
+# Broken
+#assert_driver_present "brcmfmac-driver-present" "brcmfmac"
+#assert_device_present mmc1:0001:1-probed "brcmfmac" mmc1:0001:1
+#assert_device_present mmc1:0001:2-probed "brcmfmac" mmc1:0001:2
+
+assert_driver_present "ctrl-driver-present" "ctrl"
+assert_device_present 12c20000.serial:0-probed "ctrl" 12c20000.serial:0
+assert_device_present 12c30000.serial:0-probed "ctrl" 12c30000.serial:0
+assert_device_present 12c00000.serial:0-probed "ctrl" 12c00000.serial:0
+assert_device_present serial8250:0-probed "ctrl" serial8250:0
+
+assert_driver_present "port-driver-present" "port"
+assert_device_present serial8250:0.3-probed "port" serial8250:0.3
+assert_device_present 12c30000.serial:0.0-probed "port" 12c30000.serial:0.0
+assert_device_present serial8250:0.1-probed "port" serial8250:0.1
+assert_device_present 12c00000.serial:0.0-probed "port" 12c00000.serial:0.0
+assert_device_present 12c20000.serial:0.0-probed "port" 12c20000.serial:0.0
+assert_device_present serial8250:0.4-probed "port" serial8250:0.4
+assert_device_present serial8250:0.2-probed "port" serial8250:0.2
+assert_device_present serial8250:0.0-probed "port" serial8250:0.0
+
+assert_driver_present "hci_uart_bcm-driver-present" "hci_uart_bcm"
+assert_device_present serial0-0-probed "hci_uart_bcm" serial0-0
+
+assert_driver_present "hub-driver-present" "hub"
+
+assert_driver_present "usb-driver-present" "usb"
+
+assert_driver_present "usbfs-driver-present" "usbfs"
+
+#Broken in Exynos5
+#assert_driver_present "usbhid-driver-present" "usbhid"
+
