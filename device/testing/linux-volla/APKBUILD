@@ -1,0 +1,105 @@
+maintainer="Erik Inkinen <erik.inkinen@erikinkinen.fi>"
+_flavor="volla"
+pkgname=linux-$_flavor
+pkgver=7.4_rc7_p20261219153854
+pkgrel=0
+pkgdesc="Shared mainline kernel for Volla MediaTek devices"
+arch="aarch64"
+url="https://git.erikinkinen.fi/erikinkinen/linux"
+_commit=d1f22feb5d42d9916e729cf65aafb9bf644e580b
+license="GPL-2.0-only"
+options="!strip !check !tracedeps pmb:cross-native"
+replaces="linux-postmarketos-mediatek-mt6763 linux-postmarketos-mediatek-mt6768
+	linux-postmarketos-mediatek-mt6789 linux-postmarketos-mediatek-mt6877
+	linux-postmarketos-mediatek-mt6878"
+provides="linux-postmarketos-mediatek-mt6763=$pkgver-r$pkgrel
+	linux-postmarketos-mediatek-mt6768=$pkgver-r$pkgrel
+	linux-postmarketos-mediatek-mt6789=$pkgver-r$pkgrel
+	linux-postmarketos-mediatek-mt6877=$pkgver-r$pkgrel
+	linux-postmarketos-mediatek-mt6878=$pkgver-r$pkgrel"
+depends="!linux-postmarketos-mediatek-mt6763 !linux-postmarketos-mediatek-mt6768
+	!linux-postmarketos-mediatek-mt6789 !linux-postmarketos-mediatek-mt6877
+	!linux-postmarketos-mediatek-mt6878"
+makedepends="bash bc bison clang dtc elfutils-dev findutils flex
+	linux-headers lld llvm openssl-dev pahole perl postmarketos-installkernel
+	python3 xz zstd"
+source="
+	linux-volla-$_commit.tar.gz::$url/archive/$_commit.tar.gz
+	config-volla.aarch64
+	check-kernel-output.py
+	README.md
+"
+builddir="$srcdir/linux"
+_outdir=".output-volla"
+_dtbs="
+	mt6763v-volla-yggdrasil
+	mt6763v-volla-yggdrasilx
+	mt6769z-volla-mimameid
+	mt6789-volla-vidofnir
+	mt8781-volla-mimir
+	mt6877-volla-algiz
+	mt6878-volla-ansuz
+"
+
+prepare() {
+	cd "$builddir"
+	if [ -n "${_pmb_src_copy:-}" ]; then
+		[ "$(readlink -f "$builddir")" = "$(readlink -f "$_pmb_src_copy")" ] ||
+			die "refusing to clean anything except pmbootstrap's source copy"
+		make ARCH=arm64 LLVM=1 mrproper
+		install -Dm644 /mnt/pmbootstrap/source-override/kernel/time/timeconst.bc \
+			kernel/time/timeconst.bc
+	else
+		default_prepare
+	fi
+	install -Dm644 "$srcdir/config-volla.aarch64" "$_outdir/.config"
+	make O="$_outdir" ARCH=arm64 LLVM=1 olddefconfig
+}
+
+build() {
+	unset LDFLAGS
+	local board targets=""
+	for board in $_dtbs; do
+		targets="$targets mediatek/$board.dtb"
+	done
+	make O="$_outdir" ARCH=arm64 LLVM=1 \
+		KBUILD_BUILD_VERSION="$((pkgrel + 1))-$_flavor" \
+		Image.gz modules $targets
+}
+
+package() {
+	local kernel_out="$builddir/$_outdir" board
+	if [ -f "$builddir/include/config/kernel.release" ]; then
+		kernel_out="$builddir"
+	fi
+	python3 "$startdir/check-kernel-output.py" "$kernel_out/arch/arm64/boot/Image" ||
+		die "compiled Image is missing required Volla support"
+	local yggdrasil_dtb="$kernel_out/arch/arm64/boot/dts/mediatek/mt6763v-volla-yggdrasil.dtb"
+	[ "$(fdtget -t s "$yggdrasil_dtb" /soc/system-controller@10460000 compatible)" = \
+		'mediatek,mt6763-sspm-suspend-v1 mediatek,mt6763-sspm' ] ||
+		die "Yggdrasil suspend firmware contract is missing"
+	[ "$(fdtget -t s "$yggdrasil_dtb" /soc/memory-controller@10219000 mediatek,dram-type)" = \
+		'lpddr4x' ] || die "Yggdrasil DRAM topology is missing"
+	[ "$(fdtget -t u "$yggdrasil_dtb" /soc/memory-controller@10219000 mediatek,dram-channels)" = 2 ] ||
+		die "Yggdrasil DRAM channels are unsupported"
+	install -Dm644 "$srcdir"/README.md "$pkgdir"/usr/share/doc/"$pkgname"/README.md
+	mkdir -p "$pkgdir/boot"
+	make -C "$kernel_out" zinstall modules_install ARCH=arm64 LLVM=1 \
+		INSTALL_PATH="$pkgdir/boot" INSTALL_MOD_PATH="$pkgdir/usr" \
+		INSTALL_MOD_STRIP=1
+	rm -f "$pkgdir"/usr/lib/modules/*/build "$pkgdir"/usr/lib/modules/*/source
+	install -Dm644 "$kernel_out/include/config/kernel.release" \
+		"$pkgdir/usr/share/kernel/$_flavor/kernel.release"
+	install -Dm644 "$kernel_out/arch/arm64/boot/Image" "$pkgdir/boot/Image"
+	for board in $_dtbs; do
+		install -Dm644 "$kernel_out/arch/arm64/boot/dts/mediatek/$board.dtb" \
+			"$pkgdir/boot/dtbs/mediatek/$board.dtb"
+	done
+}
+
+sha512sums="
+1fa76cfb4f87521b2c8dccc14281d1b1e6a58ecc1879e6ec67e034bdfebe5ee045028e630e27d1ecae08f50ec51da114eeab2719d584246ae3b22e513578717d  linux-volla-d1f22feb5d42d9916e729cf65aafb9bf644e580b.tar.gz
+72e92d84892216153db6d1e5f9c2ecaa3489c777ec6167cafa25d452b568a9f3a317ac098d4a5fa3b1399bd49f0a0f93142b6e4c2bcc78ba8f9d97c7ca48bedc  config-volla.aarch64
+19dc077451d331d001db9c3190329f6df9e75043c9411cc7e42ec0fd961a37c5275484d2225eb261e088011af68ae944047852eafc70204c8ff3c7c6d112ca77  check-kernel-output.py
+439deaa30798a32b9e72fa4214e7ab6c66de0edde888820be47b0955fc588a3f3b377f96bf5951ec72b014a940af2219c1b33432d259bcd3facfab8a76c67e0b  README.md
+"
