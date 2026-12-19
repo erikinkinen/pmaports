@@ -1,0 +1,23 @@
+# Reference: <https://postmarketos.org/deviceinfo>
+# Please use double quotes only. You can source this file in shell scripts.
+
+deviceinfo_format_version="0"
+deviceinfo_name="Volla Phone Plinius"
+deviceinfo_manufacturer="Volla"
+deviceinfo_codename="volla-ansuz"
+deviceinfo_year="2025"
+deviceinfo_dtb="mediatek/mt6878-volla-ansuz"
+deviceinfo_arch="aarch64"
+
+deviceinfo_chassis="handset"
+deviceinfo_drm="true"
+deviceinfo_screen_width="1080"
+deviceinfo_screen_height="2400"
+
+# U-Boot loads the kernel, initramfs and DTB from /boot on userdata.
+deviceinfo_flash_method="fastboot"
+deviceinfo_generate_bootimg="false"
+deviceinfo_flash_kernel_on_update="false"
+deviceinfo_flash_sparse="true"
+deviceinfo_flash_fastboot_partition_rootfs="userdata"
+deviceinfo_usb_network_function="ncm.usb0"
