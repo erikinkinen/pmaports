@@ -1,0 +1,90 @@
+maintainer="Erik Inkinen <erik.inkinen@erikinkinen.fi>"
+pkgname=u-boot-volla
+pkgver=2027.01_rc4_git20261219
+pkgrel=0
+pkgdesc="U-Boot payloads for Volla MediaTek devices"
+url="https://git.erikinkinen.fi/erikinkinen/u-boot"
+arch="aarch64"
+license="GPL-2.0-or-later OFL-1.1 BSD-2-Clause BSD-3-Clause eCos-2.0 IBM-pibs
+	ISC LGPL-2.0-only LGPL-2.1-only X11"
+options="!check !tracedeps pmb:cross-native"
+makedepends="
+	bash
+	bc
+	bison
+	clang
+	dtc
+	flex
+	lld
+	llvm
+	openssl-dev
+	py3-setuptools
+	python3-dev
+	swig
+"
+_commit=40ab2164cd348d01631a8e7d6774726fcf61c26c
+source="u-boot-volla-$_commit.tar.gz::$url/archive/$_commit.tar.gz"
+builddir="$srcdir/u-boot"
+
+_make() {
+	local board=$1
+	shift
+	# Save the return address before dcache_disable() turns off caching.
+	# With shrink-wrapping, flushing a dirty stack line can overwrite it.
+	make O=".output-$board" ARCH=arm CROSS_COMPILE= \
+		CLANG_FLAGS=-integrated-as \
+		CC="clang --target=aarch64-alpine-linux-musl" LD=ld.lld \
+		LTO_FINAL_LDFLAGS="-flto -fuse-ld=lld -Wl,-mllvm,-enable-shrink-wrap=false" \
+		AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy \
+		OBJDUMP=llvm-objdump STRIP=llvm-strip READELF=llvm-readelf "$@"
+}
+
+_boards="yggdrasil yggdrasilx mimameid vidofnir mimir algiz ansuz"
+
+build() {
+	unset LDFLAGS
+	local board config entry start end limit
+	for board in $_boards; do
+		case "$board" in
+			yggdrasil) config=mt6763_yggdrasil; entry=0x40080000; limit=0x44000000 ;;
+			yggdrasilx) config=mt6763_yggdrasilx; entry=0x40080000; limit=0x44000000 ;;
+			mimameid) config=mt6768_mimameid; entry=0x40080000; limit=0x44000000 ;;
+			mimir) config=mt6789_mimir; entry=0x40080000; limit=0x44000000 ;;
+			vidofnir) config=mt6789_vidofnir; entry=0x40080000; limit=0x44000000 ;;
+			algiz) config=mt6877_algiz; entry=0x40080000; limit=0x44000000 ;;
+			ansuz) config=mt6878_ansuz; entry=0x50700000; limit=0x62700000 ;;
+		esac
+		_make "$board" "${config}_defconfig"
+		scripts/config --file ".output-$board/.config" --enable LTO
+		_make "$board" olddefconfig
+		_make "$board"
+		grep -qx 'CONFIG_POSITION_INDEPENDENT=y' ".output-$board/.config"
+		[ "$(( $(llvm-readelf -h ".output-$board/u-boot" |
+			awk '/Entry point address:/ { print $4 }') ))" -eq "$((entry))" ]
+		start=$(llvm-nm -n ".output-$board/u-boot" |
+			awk '$3 == "__bss_start" { print "0x" $1 }')
+		[ -n "$start" ] && [ "$((start))" -gt "$((entry))" ]
+		end=$(llvm-nm -n ".output-$board/u-boot" |
+			awk '$3 == "__bss_end" { print "0x" $1 }')
+		[ -n "$end" ] && [ "$((end))" -gt "$((start))" ] &&
+			[ "$((end))" -lt "$((limit))" ]
+	done
+}
+
+package() {
+	local board
+	for board in $_boards; do
+		install -Dm644 ".output-$board/u-boot.bin" \
+			"$pkgdir/usr/share/u-boot/volla-$board/u-boot.bin"
+		install -Dm644 ".output-$board/u-boot.dtb" \
+			"$pkgdir/usr/share/u-boot/volla-$board/u-boot.dtb"
+		install -Dm644 ".output-$board/.config" \
+			"$pkgdir/usr/share/u-boot/volla-$board/build.config"
+		install -Dm644 "doc/board/mediatek/$board.rst" \
+			"$pkgdir/usr/share/doc/$pkgname/$board.rst"
+	done
+}
+
+sha512sums="
+ee205ca1fbe9d71f3fa26ddc926e503460136fc169dd82c57a99d78e7cde0a19e39d88f49f945ff3ea248177c0c81ec9c4789a020727c3b8ac83233a36ea6021  u-boot-volla-40ab2164cd348d01631a8e7d6774726fcf61c26c.tar.gz
+"
