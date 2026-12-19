@@ -1,0 +1,49 @@
+# Reference: <https://postmarketos.org/devicepkg>
+maintainer="Erik Inkinen <erik.inkinen@erikinkinen.fi>"
+pkgname=device-volla-yggdrasilx
+pkgdesc="Volla Phone X"
+pkgver=3
+pkgrel=0
+url="https://postmarketos.org"
+license="MIT"
+arch="aarch64"
+options="!check !archcheck"
+depends="
+	linux-volla
+	postmarketos-base
+	u-boot-volla
+"
+makedepends="devicepkg-dev"
+subpackages="$pkgname-xorg:x11"
+source="
+	deviceinfo
+	xorg.conf
+"
+
+build() {
+	devicepkg_build "$startdir" "$pkgname"
+	(
+		. "$srcdir"/deviceinfo
+		printf 'default nura\ntimeout 10\n\nlabel nura\n\tmenu label Nura\n'
+		printf '\tlinux /boot/Image\n\tinitrd /boot/initramfs\n'
+		printf '\tfdt /boot/dtbs/%s.dtb\n' "$deviceinfo_dtb"
+	) > "$srcdir"/extlinux.conf
+}
+
+package() {
+	devicepkg_package "$startdir" "$pkgname"
+	install -Dm644 "$srcdir"/extlinux.conf \
+		"$pkgdir"/boot/extlinux/extlinux.conf
+}
+
+x11() {
+	pkgdesc="Native Xorg display configuration for Volla Phone X"
+	install_if="$pkgname=$pkgver-r$pkgrel xorg-server"
+	install -Dm644 "$srcdir"/xorg.conf \
+		"$subpkgdir"/usr/share/X11/xorg.conf.d/20-volla-yggdrasilx.conf
+}
+
+sha512sums="
+564e3a8dae5e0a33670097ecfd49e681d34d135f330ff6709a0624cdc196d3b4daa8929c465781963ef84eae44229c554765855bf70825d10ebc8c4c5ebe94e7  deviceinfo
+65e0f3883c1e2d139a8cdd2161b39cf4f84cbe9431352eebc9f865b89c458c628b352286cd6205d65eb18c640ef76aab72f044ac1291384245763e20cca32a0a  xorg.conf
+"
