@@ -1,0 +1,20 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+set -eu
+
+# U-Boot reads the userdata filesystem. Absolute paths therefore include
+# /boot, unlike a menu on a dedicated boot partition.
+# shellcheck source=/dev/null
+. "${1:?expected a deviceinfo path}"
+: "${deviceinfo_dtb:?missing deviceinfo_dtb}"
+
+cat <<EOF
+default nura
+timeout 10
+
+label nura
+	menu label Nura
+	linux /boot/Image
+	initrd /boot/initramfs
+	fdt /boot/dtbs/${deviceinfo_dtb}.dtb
+EOF
