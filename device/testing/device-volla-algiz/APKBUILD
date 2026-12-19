@@ -1,0 +1,37 @@
+# Reference: <https://postmarketos.org/devicepkg>
+maintainer="Erik Inkinen <erik.inkinen@erikinkinen.fi>"
+pkgname=device-volla-algiz
+pkgdesc="Volla Phone Quintus"
+pkgver=2
+pkgrel=0
+url="https://postmarketos.org"
+license="MIT"
+arch="aarch64"
+options="!check !archcheck"
+depends="
+	linux-volla
+	postmarketos-base
+	u-boot-volla
+"
+makedepends="devicepkg-dev"
+source="deviceinfo"
+
+build() {
+	devicepkg_build "$startdir" "$pkgname"
+	(
+		. "$srcdir"/deviceinfo
+		printf 'default nura\ntimeout 10\n\nlabel nura\n\tmenu label Nura\n'
+		printf '\tlinux /boot/Image\n\tinitrd /boot/initramfs\n'
+		printf '\tfdt /boot/dtbs/%s.dtb\n' "$deviceinfo_dtb"
+	) > "$srcdir"/extlinux.conf
+}
+
+package() {
+	devicepkg_package "$startdir" "$pkgname"
+	install -Dm644 "$srcdir"/extlinux.conf \
+		"$pkgdir"/boot/extlinux/extlinux.conf
+}
+
+sha512sums="
+e543c6ac45bf35baa3f8ca6c0d645bbc297d8e3f0f5fd9a1fb971955d98ee4bc4180882e10355c213b0c983873c959ea2aca9b59bb35f3770a2aa3818048927d  deviceinfo
+"
