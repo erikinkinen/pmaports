@@ -1,0 +1,53 @@
+# Reference: <https://postmarketos.org/devicepkg>
+maintainer="Erik Inkinen <erik.inkinen@erikinkinen.fi>"
+pkgname=device-volla-yggdrasil
+pkgdesc="Volla Phone"
+pkgver=8
+pkgrel=0
+url="https://postmarketos.org"
+license="MIT"
+arch="aarch64"
+options="!check !archcheck"
+depends="
+	linux-volla
+	postmarketos-base
+	u-boot-volla
+"
+makedepends="devicepkg-dev"
+subpackages="$pkgname-xorg:x11"
+source="
+	deviceinfo
+	systemd-sleep.conf
+	xorg.conf
+"
+
+build() {
+	devicepkg_build "$startdir" "$pkgname"
+	(
+		. "$srcdir"/deviceinfo
+		printf 'default nura\ntimeout 10\n\nlabel nura\n\tmenu label Nura\n'
+		printf '\tlinux /boot/Image\n\tinitrd /boot/initramfs\n'
+		printf '\tfdt /boot/dtbs/%s.dtb\n' "$deviceinfo_dtb"
+	) > "$srcdir"/extlinux.conf
+}
+
+package() {
+	devicepkg_package "$startdir" "$pkgname"
+	install -Dm644 "$srcdir"/extlinux.conf \
+		"$pkgdir"/boot/extlinux/extlinux.conf
+	install -Dm644 "$srcdir"/systemd-sleep.conf \
+		"$pkgdir"/usr/lib/systemd/sleep.conf.d/60-yggdrasil.conf
+}
+
+x11() {
+	pkgdesc="Native Xorg display configuration for Volla Phone"
+	install_if="$pkgname=$pkgver-r$pkgrel xorg-server"
+	install -Dm644 "$srcdir"/xorg.conf \
+		"$subpkgdir"/usr/share/X11/xorg.conf.d/20-volla-yggdrasil.conf
+}
+
+sha512sums="
+a6da62373a56b1470b39dcff9e49a386032aac49f2079f509873c167157d222ac229c6b1e66fbfbba2c23617b33b4b53da9f810291b6a8dc0e998cbddc2cf71c  deviceinfo
+706102b85064554015aa1a8c502c83d78cede772bc884ec519867eb4ee8cd244f1bdb4f944a86f7cc8e56e166e773720dd040e64bd983307060a29b31e4b41a2  systemd-sleep.conf
+65e0f3883c1e2d139a8cdd2161b39cf4f84cbe9431352eebc9f865b89c458c628b352286cd6205d65eb18c640ef76aab72f044ac1291384245763e20cca32a0a  xorg.conf
+"
