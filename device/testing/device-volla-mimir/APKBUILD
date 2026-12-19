@@ -1,0 +1,43 @@
+# Reference: <https://postmarketos.org/devicepkg>
+maintainer="Erik Inkinen <erik.inkinen@erikinkinen.fi>"
+pkgname=device-volla-mimir
+pkgdesc="Volla Tablet"
+pkgver=2
+pkgrel=0
+url="https://postmarketos.org"
+license="MIT"
+arch="aarch64"
+options="!check !archcheck"
+depends="
+	linux-volla
+	postmarketos-base
+	u-boot-volla
+"
+makedepends="devicepkg-dev"
+source="
+	deviceinfo
+	xorg.conf
+"
+
+build() {
+	devicepkg_build "$startdir" "$pkgname"
+	(
+		. "$srcdir"/deviceinfo
+		printf 'default nura\ntimeout 10\n\nlabel nura\n\tmenu label Nura\n'
+		printf '\tlinux /boot/Image\n\tinitrd /boot/initramfs\n'
+		printf '\tfdt /boot/dtbs/%s.dtb\n' "$deviceinfo_dtb"
+	) > "$srcdir"/extlinux.conf
+}
+
+package() {
+	devicepkg_package "$startdir" "$pkgname"
+	install -Dm644 "$srcdir"/extlinux.conf \
+		"$pkgdir"/boot/extlinux/extlinux.conf
+	install -Dm644 "$srcdir"/xorg.conf \
+		"$pkgdir"/usr/share/X11/xorg.conf.d/20-volla-mimir.conf
+}
+
+sha512sums="
+4ab4d86bfdb7da5bcd75d7bceba2e26bdd128dc4ae5a10c731bf104b7217aa9b3e9ba7918660e2ff6c5ed6dcef8ab6c5b8729eefa838c3f31f347bc527e4f9ec  deviceinfo
+b57d900eba5dd6bd22d8a6bb2e42bbe7b852028661d396f10484de1a66f6910644d29dfaaa522840f6c46885ec5dd4fa347552bc82e9486dce01f3155849b3fb  xorg.conf
+"
