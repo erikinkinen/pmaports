@@ -1,0 +1,43 @@
+# Reference: <https://postmarketos.org/devicepkg>
+maintainer="Erik Inkinen <erik.inkinen@erikinkinen.fi>"
+pkgname=device-volla-mimameid
+pkgdesc="Volla Phone 22"
+pkgver=8
+pkgrel=0
+url="https://postmarketos.org"
+license="MIT"
+arch="aarch64"
+options="!check !archcheck"
+depends="
+	linux-volla
+	postmarketos-base
+	u-boot-volla
+"
+makedepends="devicepkg-dev"
+source="
+	deviceinfo
+	xorg.conf
+"
+
+build() {
+	devicepkg_build "$startdir" "$pkgname"
+	(
+		. "$srcdir"/deviceinfo
+		printf 'default nura\ntimeout 10\n\nlabel nura\n\tmenu label Nura\n'
+		printf '\tlinux /boot/Image\n\tinitrd /boot/initramfs\n'
+		printf '\tfdt /boot/dtbs/%s.dtb\n' "$deviceinfo_dtb"
+	) > "$srcdir"/extlinux.conf
+}
+
+package() {
+	devicepkg_package "$startdir" "$pkgname"
+	install -Dm644 "$srcdir"/extlinux.conf \
+		"$pkgdir"/boot/extlinux/extlinux.conf
+	install -Dm644 "$srcdir"/xorg.conf \
+		"$pkgdir"/usr/share/X11/xorg.conf.d/20-mediatek.conf
+}
+
+sha512sums="
+7feeec2caf728960f263fb15ef45179f004793076654a3e4c87140b8d7754f5efdc767bbb44f51d74f9e99a046a43a62254379c39fc6764485e8686d7ea77e3a  deviceinfo
+65e0f3883c1e2d139a8cdd2161b39cf4f84cbe9431352eebc9f865b89c458c628b352286cd6205d65eb18c640ef76aab72f044ac1291384245763e20cca32a0a  xorg.conf
+"
