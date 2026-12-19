@@ -1,0 +1,178 @@
+maintainer="Erik Inkinen <erik.inkinen@erikinkinen.fi>"
+_flavor="volla"
+pkgname=linux-$_flavor
+pkgver=7.4
+pkgrel=0
+pkgdesc="Shared mainline kernel for Volla MediaTek devices"
+arch="aarch64"
+url="https://github.com/erikinkinen/linux"
+_commit=b4b37d625975ff8d8d04888a45dfd29c3c993685
+license="GPL-2.0-only"
+options="!strip !check !tracedeps pmb:cross-native"
+replaces="linux-postmarketos-mediatek-mt6763 linux-postmarketos-mediatek-mt6768
+	linux-postmarketos-mediatek-mt6789 linux-postmarketos-mediatek-mt6877
+	linux-postmarketos-mediatek-mt6878"
+provides="linux-postmarketos-mediatek-mt6763=$pkgver-r$pkgrel
+	linux-postmarketos-mediatek-mt6768=$pkgver-r$pkgrel
+	linux-postmarketos-mediatek-mt6789=$pkgver-r$pkgrel
+	linux-postmarketos-mediatek-mt6877=$pkgver-r$pkgrel
+	linux-postmarketos-mediatek-mt6878=$pkgver-r$pkgrel"
+depends="!linux-postmarketos-mediatek-mt6763 !linux-postmarketos-mediatek-mt6768
+	!linux-postmarketos-mediatek-mt6789 !linux-postmarketos-mediatek-mt6877
+	!linux-postmarketos-mediatek-mt6878"
+makedepends="bash bc bison clang dtc elfutils-dev findutils flex kmod
+	linux-headers lld llvm openssl-dev pahole perl postmarketos-installkernel
+	python3 xz zstd"
+source="
+	$pkgname-github-$_commit.tar.gz::$url/archive/$_commit.tar.gz
+	config-volla.aarch64
+	check-kernel-output.py
+	README.md
+"
+builddir="$srcdir/linux-$_commit"
+_outdir=".output-volla"
+_dtbs="
+	mt6763v-volla-yggdrasil
+	mt6763v-volla-yggdrasilx
+	mt6769z-volla-mimameid
+	mt6789-volla-vidofnir
+	mt8781-volla-mimir
+	mt6877-volla-algiz
+	mt6878-volla-ansuz
+"
+
+prepare() {
+	cd "$builddir"
+	if [ -n "${_pmb_src_copy:-}" ]; then
+		[ "$(readlink -f "$builddir")" = "$(readlink -f "$_pmb_src_copy")" ] ||
+			die "refusing to clean anything except pmbootstrap's source copy"
+		make ARCH=arm64 LLVM=1 mrproper
+		install -Dm644 /mnt/pmbootstrap/source-override/kernel/time/timeconst.bc \
+			kernel/time/timeconst.bc
+	else
+		default_prepare
+	fi
+	install -Dm644 "$srcdir/config-volla.aarch64" "$_outdir/.config"
+	make O="$_outdir" ARCH=arm64 LLVM=1 olddefconfig
+}
+
+build() {
+	unset LDFLAGS
+	local board targets=""
+	for board in $_dtbs; do
+		targets="$targets mediatek/$board.dtb"
+	done
+	make O="$_outdir" ARCH=arm64 LLVM=1 \
+		KBUILD_BUILD_VERSION="$((pkgrel + 1))-$_flavor" \
+		Image.gz modules $targets
+}
+
+_check_connectivity_dtb() {
+	local dtb="$1" conn=/soc/connectivity@18070000 pio=/soc/pinctrl@10005000
+	local audio=/soc/clock-controller@11220000 btif=/soc/btif@1100c000
+	local cells=/reserved-memory/nvmem@51ff0000/nvmem-layout
+	local gpio_provider audio_provider btif_handle lna_pins xo infra
+
+	gpio_provider=$(fdtget -t u "$dtb" "$pio" phandle) || die "Missing MT6763 pin controller"
+	audio_provider=$(fdtget -t u "$dtb" "$audio" phandle) || die "Missing MT6763 audio clock provider"
+	btif_handle=$(fdtget -t u "$dtb" "$btif" phandle) || die "Missing MT6763 Bluetooth transport"
+	lna_pins=$(fdtget -t u "$dtb" "$pio/consys-lna-pins" phandle) || die "Missing Yggdrasil antenna pins"
+	[ "$(fdtget -t s "$dtb" "$conn" status)" = okay ] &&
+		[ "$(fdtget -t s "$dtb" "$conn" compatible)" = mediatek,mt6763-consys ] &&
+		[ "$(fdtget -t s "$dtb" "$btif" compatible)" = mediatek,mt6763-btif ] &&
+		[ "$(fdtget -t s "$dtb" "$btif" status)" = okay ] &&
+		[ "$(fdtget -t u "$dtb" "$conn" mediatek,btif)" = "$btif_handle" ] ||
+		die "Yggdrasil connectivity transport is missing"
+	xo=$(fdtget -t u "$dtb" /clocks/clk26m phandle) || die "Missing MT6763 reference clock"
+	infra=$(fdtget -t u "$dtb" /soc/clock-controller@10001000 phandle) || die "Missing MT6763 infrastructure clocks"
+	set -- $(fdtget -t x "$dtb" "$conn" reg)
+	[ "$#" = 16 ] && [ "${13} ${14} ${15} ${16}" = "0 11000080 0 80" ] &&
+		[ "$(fdtget -t s "$dtb" "$conn" reg-names)" = "mcu afe wlan wlan-dma" ] &&
+		[ "$(fdtget -t s "$dtb" "$conn" clock-names)" = "xo wlan-dma" ] &&
+		[ "$(fdtget -t u "$dtb" "$conn" clocks)" = "$xo $infra 43" ] ||
+		die "Yggdrasil WLAN DMA resources are missing"
+	[ "$(fdtget -t s "$dtb" "$conn" nvmem-cell-names)" = "wifi-calibration bd-address" ] &&
+		[ "$(fdtget -t u "$dtb" "$conn" nvmem-cells)" = "$(fdtget -t u "$dtb" "$cells/calibration@0" phandle) $(fdtget -t u "$dtb" "$cells/bd-address@400" phandle)" ] ||
+		die "Yggdrasil radio calibration handoff is missing"
+	[ "$(fdtget -t u "$dtb" "$conn" fm-lna-gpios)" = "$gpio_provider 28 0" ] &&
+		[ "$(fdtget -t u "$dtb" "$conn" gnss-lna-gpios)" = "$gpio_provider 107 0" ] &&
+		[ "$(fdtget -t u "$dtb" "$conn" pinctrl-0)" = "$lna_pins" ] &&
+		[ "$(fdtget -t u "$dtb" "$pio/consys-lna-pins/pins-lna" pinmux)" = "7168 27392" ] &&
+		fdtget "$dtb" "$pio/consys-lna-pins/pins-lna" output-low >/dev/null ||
+		die "Yggdrasil FM or GNSS antenna control is incorrect"
+	[ "$(fdtget -t s "$dtb" "$audio" status)" = okay ] &&
+		[ "$(fdtget -t s "$dtb" "$audio/audio-controller" clock-names)" = "infra aud aud-intbus afe dac dac-predis adc mtkaif i2s" ] ||
+		die "Yggdrasil FM audio clock is missing"
+	set -- $(fdtget -t u "$dtb" "$audio/audio-controller" clocks)
+	[ "$#" = 18 ] && [ "${17} ${18}" = "$audio_provider 9" ] ||
+		die "Yggdrasil FM audio clock is incorrect"
+}
+
+_check_module() {
+	local release="$1" alias="$2" module="$3"
+	[ "$(modprobe -C /dev/null -d "$pkgdir/usr" -S "$release" -R "$alias")" = "$module" ] &&
+		[ -s "$(modinfo -b "$pkgdir/usr" -k "$release" -n "$module")" ] ||
+		die "Missing $module or incorrect module alias $alias"
+}
+
+_check_modules() {
+	_check_module "$1" 'of:NconnectivityT(null)Cmediatek,mt6763-consys' mt6763_consys
+	_check_module "$1" 'of:NbtifT(null)Cmediatek,mt6763-btif' mt6763_consys
+	_check_module "$1" platform:mt6763-wlan mt6763_wlan
+	_check_module "$1" platform:btmt6763 btmt6763
+	_check_module "$1" platform:mt6763-gnss gnss_mt6763
+	_check_module "$1" platform:mt6763-fm radio_mt6763
+	_check_module "$1" spi:ft9362 focaltech_ft9362
+}
+
+package() {
+	local kernel_out="$builddir/$_outdir" board
+	if [ -f "$builddir/include/config/kernel.release" ]; then
+		kernel_out="$builddir"
+	fi
+	python3 "$startdir/check-kernel-output.py" "$kernel_out/arch/arm64/boot/Image" ||
+		die "compiled Image is missing required Volla support"
+	local yggdrasil_dtb="$kernel_out/arch/arm64/boot/dts/mediatek/mt6763v-volla-yggdrasil.dtb"
+	[ "$(fdtget -t s "$yggdrasil_dtb" /soc/system-controller@10460000 compatible)" = \
+		'mediatek,mt6763-sspm-suspend-v1 mediatek,mt6763-sspm' ] ||
+		die "Yggdrasil suspend firmware contract is missing"
+	[ "$(fdtget -t s "$yggdrasil_dtb" /soc/memory-controller@10219000 mediatek,dram-type)" = \
+		'lpddr4x' ] || die "Yggdrasil DRAM topology is missing"
+	[ "$(fdtget -t u "$yggdrasil_dtb" /soc/memory-controller@10219000 mediatek,dram-channels)" = 2 ] ||
+		die "Yggdrasil DRAM channels are unsupported"
+	[ "$(fdtget -t s "$yggdrasil_dtb" /soc/i2c@11011000/light-sensor@57 compatible)" = sensortek,v2000 ] ||
+		die "Yggdrasil ambient light sensor is missing"
+	[ "$(fdtget -t u "$yggdrasil_dtb" /soc/i2c@11011000/proximity@47 proximity-near-level)" = 264 ] ||
+		die "Yggdrasil proximity threshold is missing"
+	[ "$(fdtget -t s "$yggdrasil_dtb" /soc/i2c@11014000/magnetometer@c mount-matrix)" = '0 1 0 1 0 0 0 0 -1' ] ||
+		die "Yggdrasil compass mounting is incorrect"
+	[ "$(fdtget -t u "$yggdrasil_dtb" /vibrator min-on-time-ms)" = 25 ] &&
+		[ "$(fdtget -t u "$yggdrasil_dtb" /vibrator max-on-time-ms)" = 1000 ] ||
+		die "Yggdrasil motor timing is incorrect"
+	local spi=/soc/spi@1100a000
+	[ "$(fdtget -t s "$yggdrasil_dtb" "$spi" status)" = okay ] &&
+		[ "$(fdtget -t s "$yggdrasil_dtb" "$spi/fingerprint@0" compatible)" = focaltech,ft9362 ] ||
+		die "Yggdrasil fingerprint reader is missing"
+	_check_connectivity_dtb "$yggdrasil_dtb"
+	install -Dm644 "$srcdir"/README.md "$pkgdir"/usr/share/doc/"$pkgname"/README.md
+	mkdir -p "$pkgdir/boot"
+	make -C "$kernel_out" zinstall modules_install ARCH=arm64 LLVM=1 \
+		INSTALL_PATH="$pkgdir/boot" INSTALL_MOD_PATH="$pkgdir/usr" \
+		INSTALL_MOD_STRIP=1
+	_check_modules "$(cat "$kernel_out/include/config/kernel.release")"
+	rm -f "$pkgdir"/usr/lib/modules/*/build "$pkgdir"/usr/lib/modules/*/source
+	install -Dm644 "$kernel_out/include/config/kernel.release" \
+		"$pkgdir/usr/share/kernel/$_flavor/kernel.release"
+	install -Dm644 "$kernel_out/arch/arm64/boot/Image" "$pkgdir/boot/Image"
+	for board in $_dtbs; do
+		install -Dm644 "$kernel_out/arch/arm64/boot/dts/mediatek/$board.dtb" \
+			"$pkgdir/boot/dtbs/mediatek/$board.dtb"
+	done
+}
+
+sha512sums="
+3ac4a56ddceda9893459882fb220a29c38f97946f2c7b18f3ff1b1ea10931eb0baebf629d2520e6292ff482581005edcc692f1c07b579940c3d29cea205a19df  linux-volla-github-b4b37d625975ff8d8d04888a45dfd29c3c993685.tar.gz
+a0c3bcebcf7775411b7f417a8b1f463056ccb9b6e36a1bc94dd5d9d411b2c2a483c71f506a184f17d8637e58920f7c5f5e81a4ed3e472b6b2e9386cabc0e293e  config-volla.aarch64
+aadd6a959e8ea0db337f468060a0542272721b78e4241c1d11b5dc89c1268f08928fa3b5443dd21ec9ff8dfbf79b65b5a0c832ae28e08d7473326de65b4f5dd9  check-kernel-output.py
+9158efe100b8cef30118b87f4499e23c1c9beb307bce27c40208f3211ec4d954013844e4607a1d5da5ac43f9acbdd5c32bdcc9410fec90116203e04e1236e453  README.md
+"
