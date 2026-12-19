@@ -1,0 +1,44 @@
+# Reference: <https://postmarketos.org/devicepkg>
+maintainer="Erik Inkinen <erik.inkinen@erikinkinen.fi>"
+pkgname=device-volla-vidofnir
+pkgdesc="Volla Phone X23"
+pkgver=2
+pkgrel=0
+url="https://postmarketos.org"
+license="MIT"
+arch="aarch64"
+options="!check !archcheck"
+depends="
+	firmware-volla-vidofnir
+	linux-volla
+	postmarketos-base
+	u-boot-volla
+"
+makedepends="devicepkg-dev"
+source="
+	deviceinfo
+	xorg.conf
+"
+
+build() {
+	devicepkg_build "$startdir" "$pkgname"
+	(
+		. "$srcdir"/deviceinfo
+		printf 'default nura\ntimeout 10\n\nlabel nura\n\tmenu label Nura\n'
+		printf '\tlinux /boot/Image\n\tinitrd /boot/initramfs\n'
+		printf '\tfdt /boot/dtbs/%s.dtb\n' "$deviceinfo_dtb"
+	) > "$srcdir"/extlinux.conf
+}
+
+package() {
+	devicepkg_package "$startdir" "$pkgname"
+	install -Dm644 "$srcdir"/extlinux.conf \
+		"$pkgdir"/boot/extlinux/extlinux.conf
+	install -Dm644 "$srcdir"/xorg.conf \
+		"$pkgdir"/usr/share/X11/xorg.conf.d/20-mediatek.conf
+}
+
+sha512sums="
+93bc634f8ec389aca21af52fd7a9d4d11add9cdb2ab695cd3e92c0bd49cd8eda45a09da583c0c26eda0d15b6eab82f9c8e2b1d2ccc289ba71d9d09716ca0f31f  deviceinfo
+65e0f3883c1e2d139a8cdd2161b39cf4f84cbe9431352eebc9f865b89c458c628b352286cd6205d65eb18c640ef76aab72f044ac1291384245763e20cca32a0a  xorg.conf
+"
