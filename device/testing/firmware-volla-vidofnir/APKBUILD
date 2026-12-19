@@ -1,0 +1,29 @@
+maintainer="Erik Inkinen <erik.inkinen@erikinkinen.fi>"
+pkgname=firmware-volla-vidofnir
+pkgdesc="Volla Phone X23 touchscreen firmware"
+pkgver=1
+pkgrel=0
+url="https://volla.tech"
+arch="aarch64"
+license="proprietary"
+options="!check !strip !archcheck !spdx !tracedeps pmb:cross-native"
+source="
+	vidofnir-icnl9911c.bin
+	30-touchscreen-firmware.files
+	SOURCE.md
+"
+builddir="$srcdir"
+
+package() {
+	install -Dm644 "$srcdir"/SOURCE.md "$pkgdir"/usr/share/doc/"$pkgname"/SOURCE.md
+	install -Dm644 "$srcdir"/vidofnir-icnl9911c.bin \
+		"$pkgdir"/usr/lib/firmware/chipone/vidofnir-icnl9911c.bin
+	install -Dm644 "$srcdir"/30-touchscreen-firmware.files \
+		"$pkgdir"/usr/share/mkinitfs/files/30-touchscreen-firmware.files
+}
+
+sha512sums="
+989d33ff71f33997ba96d388232575d98e0e27d13df0c8989dfda13099d221ee8c4aee7f0c422fb8ce6277a2ed9368cd38e251fc52ab67b27d67d44a4543307e  vidofnir-icnl9911c.bin
+1d7419c73a4b9b85a58c1adeaf2183c44f0754983211e210b42fd18424df8b03a25f48d4fc79dce9123a9581bd976df85285c94c8f2c5b279ffdb4bccfac29ed  30-touchscreen-firmware.files
+04d55db11a55c9ed7daf6c8c7e69e02eaadd278d28a3f114fb7de45263c2212f8cfe37910a6670ab0cd93955fce2b31eca2ec11b1ed3dec61531af02866dd558  SOURCE.md
+"
