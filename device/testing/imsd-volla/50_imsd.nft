@@ -1,0 +1,10 @@
+#!/usr/sbin/nft -f
+# SPDX-License-Identifier: MIT
+
+table inet filter {
+	chain input {
+		# The proxy opens a new connection to the protected SIP server.
+		# Restrict it to the dedicated link and packets received over IPsec.
+		iifname "ccmni-ims0" meta nfproto ipv6 meta ipsec exists meta l4proto { tcp, udp } th dport 45062 counter accept comment "MT6293 protected IMS server"
+	}
+}

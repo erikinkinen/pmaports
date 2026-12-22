@@ -1,0 +1,18 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Reproduce the pinned GitHub archive for offline builds before publication.
+set -eu
+cd "$(dirname "$0")"
+srcdir=.
+. ./APKBUILD
+tree=${1:-../../../../imsd}
+archive=$pkgname-github-$_commit.tar.gz
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+git -C "$tree" -c tar.umask=0002 archive --format=tar --prefix="imsd-$_commit/" \
+	"$_commit" >"$tmp/source.tar"
+gzip -n <"$tmp/source.tar" >"$tmp/$archive"
+if [ -n "${sha512sums:-}" ]; then
+	printf '%s\n' "$sha512sums" | grep -F "  $archive" | (cd "$tmp" && sha512sum -c -)
+fi
+mv "$tmp/$archive" "${SRCDEST:-.}/$archive"

@@ -1,0 +1,68 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+set -eu
+
+# Build libstdc++'s module with the target compiler. In crossdirect its
+# include directory may differ from the buildroot's native GCC version.
+export CCACHE_DISABLE=1 CXX=${CXX:-g++}
+std=$(echo '#include <bits/std.cc>' | $CXX -std=c++23 -xc++ -c -M - |
+    awk '{for (i=1;i<=NF;i++) if ($i ~ /\/bits\/std\.cc$/) print $i}')
+test -n "$std"
+mkdir -p build/native
+exec make -B -f - std="$std" "$@" <<'MAKE'
+out := build/native
+src := implementations
+parts := Util Aka Ipsec Qmi Sip Sdp Sms Messages Engine
+core := $(out)/Imsd.o $(out)/std.o
+cxx := $(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++23 -pthread -fno-lto -fmodules-ts -I$(src)
+gio := $(shell pkg-config --cflags gio-2.0)
+libs := $(shell pkg-config --libs gio-2.0)
+sources := $(wildcard $(src)/*.cpp $(src)/qcom/*.cpp $(src)/mtk/*.cpp $(src)/network/*.cpp $(src)/mm/*.cpp)
+private := $(filter-out $(src)/main.cpp $(src)/media.cpp $(src)/qcom/pcscf.cpp,$(sources))
+objects := $(patsubst $(src)/%.cpp,$(out)/%.o,$(private))
+mtk_tests := $(addprefix $(out)/test-,xfrm link bearer rtp card)
+checks := $(mtk_tests) $(out)/test-provider $(out)/test-backend
+
+.PHONY: all core-tests
+all: $(out)/imsd $(out)/imsd-media $(out)/imsd-pcscf $(checks)
+
+# GCC 15 crashes on the primary module's re-export of all partitions.
+# Build their interfaces in dependency order as a single named module.
+# Every daemon and backend source remains a separate translation unit.
+$(out)/Imsd.cppm: $(addprefix interfaces/Imsd-,$(addsuffix .cppm,$(parts)))
+	{ echo 'export module Imsd;'; echo 'import std;'; sed '/^export module /d; /^import /d' $^; } >$@
+
+$(out)/std.o:
+	$(cxx) -c $(std) -o $@
+$(out)/Imsd.o: $(out)/Imsd.cppm $(out)/std.o
+	$(cxx) -x c++ -c $< -o $@
+$(out)/ImsdBus.o: interfaces/ImsdBus.cppm $(out)/std.o
+	$(cxx) $(gio) -x c++ -c $< -o $@
+$(out)/main.o: $(out)/ImsdBus.o
+$(out)/%.o: $(src)/%.cpp $(core)
+	mkdir -p $(@D)
+	$(cxx) $(gio) -c $< -o $@
+
+$(out)/imsd: $(out)/main.o $(objects) $(out)/ImsdBus.o $(core)
+	$(cxx) $(LDFLAGS) $^ $(libs) -o $@
+$(out)/audio/pipewire.o: cxx += $(shell pkg-config --cflags libpipewire-0.3)
+$(out)/imsd-media: $(out)/audio/pipewire.o $(out)/media.o $(out)/mtk/policy.o $(out)/std.o
+	$(cxx) $(LDFLAGS) $^ -ldl $(shell pkg-config --libs libpipewire-0.3) -o $@
+$(out)/imsd-pcscf: $(out)/qcom/pcscf.o $(core)
+	$(cxx) $(LDFLAGS) $^ -o $@
+
+# Link the offline checks against exactly the same implementation objects.
+$(out)/test-provider.o: tests/Provider/main.cpp
+$(out)/test-backend.o: tests/Backend/main.cpp
+$(addsuffix .o,$(mtk_tests)): $(out)/test-%.o: tests/MtkSoc/test-%.cpp
+$(addsuffix .o,$(checks)): $(core)
+	$(cxx) $(gio) -UNDEBUG -c $(filter %.cpp,$^) -o $@
+$(checks): %: %.o $(objects) $(core)
+	$(cxx) $(LDFLAGS) $^ $(libs) -o $@
+
+core-tests: $(addprefix $(out)/test-,$(parts))
+	set -e; for suite in $^; do "$$suite"; done
+$(addprefix $(out)/test-,$(parts)): $(out)/test-%: tests/%/main.cpp $(core)
+	$(cxx) -UNDEBUG -c $< -o $@.o
+	$(cxx) $(LDFLAGS) $@.o $(core) -o $@
+MAKE

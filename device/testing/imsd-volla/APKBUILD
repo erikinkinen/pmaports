@@ -1,0 +1,78 @@
+maintainer="Erik Inkinen <erik.inkinen@erikinkinen.fi>"
+pkgname=imsd-volla
+pkgver=1.2.7
+pkgrel=0
+pkgdesc="Native IMS client with MediaTek SoC support for Volla phones"
+url="https://github.com/erikinkinen/imsd"
+arch="aarch64"
+license="GPL-3.0-only"
+provides="imsd=$pkgver-r$pkgrel imsd-systemd=$pkgver-r$pkgrel imsd-mt6293-discovery=1 imsd-communication-streams=1"
+depends="modemmanager-volla>=1.25.95-r0 modemmanager-mt6293-dual-bearer=1 modemmanager-uicc=1 modemmanager-bearer-pcscf=1 iproute2
+	opencore-amr vo-amrwbenc pipewire polkit"
+makedepends="glib-dev linux-headers pipewire-dev"
+checkdepends="dbus"
+subpackages="$pkgname-nftables"
+_commit=392da3ed6eff3e4392bf63edc6b92576db9ab9f2
+source="
+	$pkgname-github-$_commit.tar.gz::$url/archive/$_commit.tar.gz
+	build-native
+	50_imsd.nft
+	"
+builddir="$srcdir/imsd-$_commit"
+
+build() {
+	sh "$srcdir"/build-native
+}
+
+check() {
+	grep -Fxq 'enable imsd.service' packaging/80-imsd.preset
+	grep -Fxq 'ExecStart=/usr/bin/imsd --service' packaging/imsd.service
+	grep -Fxq 'RestartForceExitStatus=1 75' packaging/imsd.service
+	grep -Fxq 'TimeoutStopSec=360' packaging/imsd.service
+	if grep -Eq '^ExecStartPre=|IMSD_BACKEND=' packaging/imsd.service; then return 1; fi
+	sh tests/Backend/test-service
+	sh tests/MtkSoc/test-pipe build/native/test-xfrm
+	build/native/test-link
+	build/native/test-card
+	build/native/test-backend
+	G_DEBUG=fatal-warnings build/native/test-bearer
+	timeout 120 sh tests/MtkSoc/test-discovery build/native/test-bearer
+	dbus-run-session -- sh -ec 'IMSD_TEST_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS" G_DEBUG=fatal-warnings build/native/test-provider'
+	build/native/test-rtp
+	build/native/imsd --version
+	build/native/imsd-media --selftest
+	readelf -d build/native/imsd-media | grep -q 'NEEDED.*libpipewire-0.3.so'
+	local status=0
+	build/native/imsd-pcscf --mux 256 2>build/native/pcscf.err || status=$?
+	test "$status" = 1
+	grep -q '^usage: imsd-pcscf ' build/native/pcscf.err
+	IMSD_IDLE=no-sim build/native/imsd --session
+	IMSD_BACKEND=mtk-soc sh packaging/ims-pdn-up.sh
+	IMSD_BACKEND=mtk-soc sh packaging/imsd-handover.sh
+}
+
+package() {
+	install -Dm755 -t "$pkgdir"/usr/bin build/native/imsd
+	install -Dm755 -t "$pkgdir"/usr/libexec build/native/imsd-media build/native/imsd-pcscf \
+		packaging/ims-pdn-up.sh packaging/imsd-handover.sh
+	install -Dm644 packaging/imsd.service "$pkgdir"/usr/lib/systemd/system/imsd.service
+	install -Dm644 packaging/80-imsd.preset -t "$pkgdir"/usr/lib/systemd/system-preset
+	install -Dm644 packaging/net.catcrafts.IMS1.conf \
+		"$pkgdir"/usr/share/dbus-1/system.d/net.catcrafts.IMS1.conf
+	install -Dm644 packaging/net.catcrafts.IMS1.policy \
+		"$pkgdir"/usr/share/polkit-1/actions/net.catcrafts.IMS1.policy
+}
+
+nftables() {
+	pkgdesc="Allow protected inbound SIP on the MT6293 IMS interface"
+	depends="$pkgname=$pkgver-r$pkgrel nftables"
+	install_if="$pkgname=$pkgver-r$pkgrel postmarketos-config-nftables"
+
+	install -Dm644 "$srcdir"/50_imsd.nft "$subpkgdir"/etc/nftables.d/50_imsd.nft
+}
+
+sha512sums="
+390c75e279fb74f7d5d518e1ec603c3695775b66b47761ad59f1b6a41aa1842de5bc69cf7ace7b9aeddaf870615289de736b39c3f361d33d5c84f10915a0d8f0  imsd-volla-github-392da3ed6eff3e4392bf63edc6b92576db9ab9f2.tar.gz
+bdc8ee5ced25dcc1b96c338453cb1d0986e6d597188312a623040055b669eb0a86cd303cd25c19d97e6cdd83188dce37df92a034765af26e10e2e62b2bc12175  build-native
+693aeab6ce7f611fdc398a50b75ed8f474bcdd525905db606591b55dae368a513cc79e285667053f4bbd64f878970af8ed5505867e1c3cd546519fde932fb6be  50_imsd.nft
+"
