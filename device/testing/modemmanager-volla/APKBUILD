@@ -1,0 +1,99 @@
+maintainer="Erik Inkinen <erik.inkinen@erikinkinen.fi>"
+pkgname=modemmanager-volla
+pkgver=1.25.95
+pkgrel=0
+pkgdesc="Mobile broadband management with native MediaTek SoC support for Volla phones"
+url="https://github.com/erikinkinen/ModemManager"
+arch="aarch64"
+license="GPL-2.0-or-later AND LGPL-2.1-or-later"
+provides="modemmanager=$pkgver-r$pkgrel modemmanager-mt6293-dual-bearer=1 modemmanager-uicc=1 modemmanager-bearer-pcscf=1"
+depends="dbus $pkgname-libs=$pkgver-r$pkgrel libmm-glib-uicc=1 mobile-broadband-provider-info polkit"
+depends_dev="glib-dev $pkgname-libs=$pkgver-r$pkgrel"
+makedepends="abuild-meson bash-completion-dev glib-dev libgudev-dev polkit-dev
+	dbus-dev gettext-dev gobject-introspection-dev linux-headers
+	libqmi-dev libmbim-dev systemd-dev"
+checkdepends="dbus"
+subpackages="$pkgname-libs $pkgname-dev $pkgname-systemd $pkgname-udev
+	$pkgname-doc $pkgname-lang $pkgname-bash-completion"
+_commit=7a63367dc0008b6500f739de14137ad5ac958412
+source="
+	$pkgname-github-$_commit.tar.gz::$url/archive/$_commit.tar.gz
+	01-org.freedesktop.ModemManager.rules
+	"
+builddir="$srcdir/ModemManager-$_commit"
+
+build() {
+	abuild-meson \
+		-Db_lto=false \
+		-Dbuiltin_plugins=true \
+		-Dplugin_mtk_soc=enabled \
+		-Dbash_completion=true \
+		-Dsystemdsystemunitdir=/usr/lib/systemd/system \
+		-Ddbus_policy_dir=/usr/share/dbus-1/system.d \
+		-Dudevdir=/usr/lib/udev \
+		-Dpolkit=permissive \
+		-Dsystemd_journal=false \
+		-Dsystemd_suspend_resume=true \
+		-Dintrospection=true \
+		-Dtests=true \
+		-Dexamples=true \
+		-Dvapi=false \
+		. output
+	meson compile -C output
+}
+
+check() {
+	grep -Fxq 'CapabilityBoundingSet=CAP_SYS_ADMIN CAP_NET_ADMIN' output/data/ModemManager.service
+	grep -Fxq 'LimitCORE=0' output/data/ModemManager.service
+	output/src/ModemManager --version
+	output/cli/mmcli --version
+	local binary
+	for binary in output/src/ModemManager output/cli/mmcli; do
+		readelf -d "$binary" | grep -q 'NEEDED.*libmm-glib.so.0'
+	done
+	# Existing D-Bus vtable members must retain their offsets.
+	awk '/\(\*state_changed\)/ { old = 1 }
+	     /\(\*get_audio_path\)/ { appended = old }
+	     END { exit !appended }' output/libmm-glib/generated/mm-gdbus-call.h
+	meson test -C output --timeout-multiplier 4 --print-errorlogs \
+		test-plugin-mtk-soc test-mtk-soc-probe test-base-call test-at-serial-port \
+		test-bearer-ip-config test-uicc test-mtk-soc-uicc test-modem-helpers
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install -C output --no-rebuild
+	install -Dm644 "$srcdir"/01-org.freedesktop.ModemManager.rules -t "$pkgdir"/usr/share/polkit-1/rules.d
+}
+
+libs() {
+	pkgdesc="GLib client library for ModemManager on Volla phones"
+	depends=""
+	provides="libmm-glib=$pkgver-r$pkgrel libmm-glib-uicc=1"
+	amove usr/lib/libmm-glib.so*
+	amove usr/lib/girepository-1.0/ModemManager-1.0.typelib
+}
+
+dev() {
+	provides="modemmanager-dev=$pkgver-r$pkgrel"
+	default_dev
+}
+
+systemd() {
+	provides="modemmanager-systemd=$pkgver-r$pkgrel"
+	default_systemd
+}
+
+udev() {
+	provides="modemmanager-udev=$pkgver-r$pkgrel"
+	default_udev
+}
+
+lang() {
+	provides="modemmanager-lang=$pkgver-r$pkgrel"
+	default_lang
+}
+
+sha512sums="
+6ab04ce952998581d935c65ab2bd441285486189eeb72efbc5a194430d8c7cf20650d8ae4a59d669ac87ec1dd6c16dc184e521448470ae76558c21dea5fd0378  modemmanager-volla-github-7a63367dc0008b6500f739de14137ad5ac958412.tar.gz
+6fab86c27502b29be0c6610d835a3249a4a81993eb986cff2c3ea9393fadd3f693ba4bb0532ae0e50a83d359559511859dd05f7ea2f0cb52839f535a7e49f8a0  01-org.freedesktop.ModemManager.rules
+"
