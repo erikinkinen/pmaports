@@ -1,0 +1,74 @@
+maintainer="Erik Inkinen <erik.inkinen@erikinkinen.fi>"
+pkgname=wireplumber-volla
+pkgver=0.5.80
+pkgrel=0
+pkgdesc="PipeWire session manager with ModemManager call profile selection for Volla phones"
+url="https://github.com/erikinkinen/wireplumber"
+arch="aarch64"
+license="MIT"
+provides="wireplumber=$pkgver-r$pkgrel pipewire-session-manager wireplumber-voice-call-ip=4"
+depends="$pkgname-libs=$pkgver-r$pkgrel"
+depends_dev="glib-dev pipewire-dev"
+makedepends="$depends_dev abuild-meson alsa-lib-dev doxygen gettext-dev gobject-introspection-dev
+	lua5.4-dev py3-lxml systemd-dev"
+checkdepends="dbus"
+subpackages="$pkgname-dev $pkgname-libs $pkgname-systemd $pkgname-lang $pkgname-doc
+	$pkgname-bash-completion $pkgname-zsh-completion"
+_commit=a928ff46e196ad0c62eaf43b113f124dfdb036df
+source="$pkgname-github-$_commit.tar.gz::$url/archive/$_commit.tar.gz"
+builddir="$srcdir/wireplumber-$_commit"
+
+build() {
+	abuild-meson \
+		-Ddoc=disabled \
+		-Dintrospection=enabled \
+		-Dsystem-lua=true \
+		-Dsystem-lua-version=5.4 \
+		-Dsystemd=enabled \
+		-Delogind=disabled \
+		-Dtests=true \
+		-Ddbus-tests=true \
+		-Dvoice-call-audio=enabled \
+		. output
+	meson compile -C output
+}
+
+check() {
+	test -s output/modules/libwireplumber-module-voice-call-audio.so
+	test -s output/modules/libwireplumber-module-bluez-reconnect.so
+	meson test -C output --print-errorlogs modules/modem-manager \
+		modules/call-audio-bus modules/voice-call-policy modules/voice-call-mixer modules/voice-call-ucm \
+		scripts/device/voice-call-profile scripts/device/communication
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install -C output --no-rebuild
+	test -s "$pkgdir"/usr/share/wireplumber/scripts/lib/voice-call-links.lua
+	test -s "$pkgdir"/usr/share/wireplumber/scripts/lib/communication.lua
+}
+
+dev() {
+	provides="wireplumber-dev=$pkgver-r$pkgrel"
+	default_dev
+}
+
+libs() {
+	depends=""
+	pkgdesc="WirePlumber shared library for Volla phones"
+	provides="wireplumber-libs=$pkgver-r$pkgrel"
+	amove usr/lib/libwireplumber-0.6.so.*
+}
+
+systemd() {
+	provides="wireplumber-systemd=$pkgver-r$pkgrel"
+	default_systemd
+}
+
+lang() {
+	provides="wireplumber-lang=$pkgver-r$pkgrel"
+	default_lang
+}
+
+sha512sums="
+52d0ba31c61ce99994d99a9c857f737bc85b93a46bc2d38f8662dc14c2c866b293c73ca4a868c541468b394a8f2962db59c55a47bc2f90ff7b05362a30c82876  wireplumber-volla-github-a928ff46e196ad0c62eaf43b113f124dfdb036df.tar.gz
+"
