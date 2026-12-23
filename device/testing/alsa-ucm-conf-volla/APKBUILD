@@ -1,0 +1,55 @@
+maintainer="Erik Inkinen <erik.inkinen@erikinkinen.fi>"
+pkgname=alsa-ucm-conf-volla
+pkgver=1.2.16
+pkgrel=0
+pkgdesc="ALSA Use Case Manager configuration with Volla phone profiles"
+url="https://github.com/erikinkinen/alsa-ucm-conf"
+arch="noarch"
+license="BSD-3-Clause AND MIT"
+provides="alsa-ucm-conf=$pkgver-r$pkgrel alsa-ucm-conf-yggdrasil-ip=4"
+_commit=d8611a55a6872f75f27b0472580e04a9fdfdbcf4
+source="$pkgname-github-$_commit.tar.gz::$url/archive/$_commit.tar.gz"
+builddir="$srcdir/alsa-ucm-conf-$_commit"
+
+check() {
+	test "$(cat VERSION)" = "$pkgver"
+	test -s ucm2/ucm.conf
+	local path=ucm2/MediaTek/mt6763/Yggdrasil
+	test "$(readlink -f ucm2/conf.d/Yggdrasil/Yggdrasil.conf)" = "$builddir/$path/Yggdrasil.conf"
+	local verb
+	for verb in HiFi VoiceCall VoiceCallManaged VoiceCallIP; do
+		grep -Fq "File \"$verb.conf\"" "$path"/Yggdrasil.conf
+		test -s "$path/$verb.conf"
+	done
+	local managed="$path/VoiceCallManaged.conf"
+	for verb in VoiceCallManaged VoiceCallIP; do
+		grep -Fq 'CallCardId' "$path/$verb.conf"
+		grep -Fq 'CallMicrophoneJack' "$path/$verb.conf"
+	done
+	grep -Fq 'ControlEnum "+4 dB"' "$path/VoiceCallIP.conf"
+	grep -Fq 'True.Define.ReceiverGain "15"' "$path/VoiceCallIP.conf"
+	grep -Fq 'ControlEnum "-5 dB"' "$path/VoiceCallIP.conf"
+	grep -Fq 'True.Define.LineoutGain "6"' "$path/VoiceCallIP.conf"
+	grep -Fq 'ControlEnum "-7 dB"' "$path/VoiceCallIP.conf"
+	grep -Fq 'True.Define.HeadsetGain "4"' "$path/VoiceCallIP.conf"
+	grep -Fq 'Headphone Playback Gain' "$path/VoiceCallIP.conf"
+	test "$(grep -Fc 'PlaybackPCM "hw:${CardId},0"' "$managed")" -eq 3
+	test "$(grep -Fc 'CapturePCM "hw:${CardId},1"' "$managed")" -eq 3
+	grep -Fq 'CallPlaybackLevels "-18 -15 -12 -9 -6 -3 0"' "$path/VoiceCallIP.conf"
+	grep -Fq 'CallPlaybackVolume "MD1 Voice Playback Volume"' "$managed"
+	grep -Fq 'CallCaptureSwitch "MD1 Voice Capture Switch"' "$managed"
+	if grep -Fq "name='MD1 Voice Capture Switch'" "$managed"; then
+		return 1
+	fi
+}
+
+package() {
+	mkdir -p "$pkgdir"/usr/share/alsa
+	cp -a ucm2 "$pkgdir"/usr/share/alsa/
+	find "$pkgdir"/usr/share/alsa/ucm2 -type f \( -name '*.md' -o -name .gitignore \) -delete
+	install -Dm644 LICENSE "$pkgdir"/usr/share/licenses/"$pkgname"/LICENSE
+}
+
+sha512sums="
+d9b3f51ae409745aa7b5c736f20945f959bee18134ff44c2f19b957e697999f57c9a55712c58e7b3ffe3e36ff77b7d074c634deb1ec4891225d9b7eadb088832  alsa-ucm-conf-volla-github-d8611a55a6872f75f27b0472580e04a9fdfdbcf4.tar.gz
+"
