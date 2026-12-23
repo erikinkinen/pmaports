@@ -1,0 +1,11 @@
+[Unit]
+Description=CallAudio compatibility service
+PartOf=graphical-session.target
+
+[Service]
+Type=dbus
+BusName=org.mobian_project.CallAudio
+ExecStart=/usr/libexec/callaudiod-compat
+Restart=on-failure
+LimitCORE=0
+NoNewPrivileges=yes

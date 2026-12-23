@@ -1,0 +1,44 @@
+maintainer="Erik Inkinen <erik.inkinen@erikinkinen.fi>"
+pkgname=callaudiod-compat
+pkgver=1
+pkgrel=0
+pkgdesc="Session D-Bus adapter for device call audio controllers"
+url="https://gitlab.postmarketos.org/postmarketOS/pmaports"
+arch="noarch"
+license="MIT"
+depends="python3 py3-gobject3"
+checkdepends="dbus py3-dbus callaudiod-libs"
+subpackages="$pkgname-systemd"
+# Opt in with an explicit dependency. Leave the stock provider preferred elsewhere.
+provides="callaudiod=0.1.99"
+source="
+	callaudiod-compat.py
+	callaudiod-compat.service
+	org.mobian_project.CallAudio.service
+	org.mobian_project.CallAudio.xml
+	test-callaudio.py
+	"
+builddir="$srcdir"
+
+check() {
+	python3 -IB test-callaudio.py
+}
+
+package() {
+	local units="$pkgdir/usr/lib/systemd/user"
+
+	install -Dm755 callaudiod-compat.py "$pkgdir"/usr/libexec/callaudiod-compat
+	install -Dm644 org.mobian_project.CallAudio.xml -t "$pkgdir"/usr/share/dbus-1/interfaces
+	install -Dm644 org.mobian_project.CallAudio.service -t "$pkgdir"/usr/share/dbus-1/services
+	install -Dm644 callaudiod-compat.service -t "$units"
+	mkdir -p "$units"/graphical-session.target.wants
+	ln -s ../callaudiod-compat.service "$units"/graphical-session.target.wants/
+}
+
+sha512sums="
+9c9ff9fba00fbc1aea265d21c5b0d361385e8c153136a0f353f58788e09773455722793d9a72d96b324f9cef1685744ea4a1d7cbac5f8f1d36a5db8fc38a504b  callaudiod-compat.py
+1f5e801d3ddaca058aca036210f9eb36e15d47ac705e487104ab088987028c38d9e767a7924d3e6b7b9ed473479b21c353d6152119b89cbef0633034b09d4e36  callaudiod-compat.service
+1c2acdf26cc5f9eb0f4d41aa285f308d8467845edd202c5f85d99408bd7d841842748037ade7e425c4bd2fb3665e124cd4cfa4dcbf201b5ee0591c46a28be96d  org.mobian_project.CallAudio.service
+5e93989094c1debf75bdf5e5a068c8ad1e43aedd3b8b9c6ba77064c229c95e29bfc91d7b467d1ad79603a3fccc5afcde6789e06cf07fe895cb59659d66c215f8  org.mobian_project.CallAudio.xml
+93a78a4eeee35c9a864045ded6879690d0b5b417e3fb33b338d45a5af8d4adbad7e1731dfa548cfd8d80fe818f1b509d01eb390795793186a1541ad35e0f3b5e  test-callaudio.py
+"

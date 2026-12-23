@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<node>
+  <interface name="org.mobian_project.CallAudio">
+    <method name="SelectMode">
+      <arg type="u" direction="in" name="mode"/>
+      <arg type="b" direction="out" name="success"/>
+    </method>
+    <method name="EnableSpeaker">
+      <arg type="b" direction="in" name="enable"/>
+      <arg type="b" direction="out" name="success"/>
+    </method>
+    <method name="MuteMic">
+      <arg type="b" direction="in" name="mute"/>
+      <arg type="b" direction="out" name="success"/>
+    </method>
+    <property name="AudioMode" type="u" access="read"/>
+    <property name="MicState" type="u" access="read"/>
+    <property name="SpeakerState" type="u" access="read"/>
+  </interface>
+</node>
