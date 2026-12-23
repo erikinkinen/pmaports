@@ -1,0 +1,77 @@
+# Reference: <https://postmarketos.org/devicepkg>
+maintainer="Erik Inkinen <erik.inkinen@erikinkinen.fi>"
+pkgname=device-volla-yggdrasil
+pkgdesc="Volla Phone"
+pkgver=7
+pkgrel=0
+url="https://postmarketos.org"
+license="MIT"
+arch="aarch64"
+options="!archcheck"
+depends="
+	alsa-ucm-conf-volla
+	firmware-volla-yggdrasil
+	libfprint-volla
+	linux-volla
+	neard
+	opengps-mtk-volla
+	postmarketos-base
+	u-boot-volla
+"
+makedepends="devicepkg-dev u-boot-volla-extlinux"
+subpackages="$pkgname-md1:md1 $pkgname-plasma:plasma $pkgname-plasma-md1:plasma_md1"
+source="
+	deviceinfo
+	51-yggdrasil-wlan.conf
+"
+
+build() {
+	devicepkg_build "$startdir" "$pkgname"
+	volla-extlinux "$srcdir"/deviceinfo > "$srcdir"/extlinux.conf
+	printf '\tappend mt6763_md1.retain_session=1 mt6763_wlan.retain=1 mt6763_wlan.suppress_mdns=1 mt6763_wlan.pmf=1 mt6763_wlan.sae=1\n' >> "$srcdir"/extlinux.conf
+}
+
+check() {
+	. "$srcdir"/deviceinfo
+	grep -Fxq "	fdt /boot/dtbs/$deviceinfo_dtb.dtb" "$srcdir"/extlinux.conf
+	grep -Fxq "	append mt6763_md1.retain_session=1 mt6763_wlan.retain=1 mt6763_wlan.suppress_mdns=1 mt6763_wlan.pmf=1 mt6763_wlan.sae=1" "$srcdir"/extlinux.conf
+	grep -Fxq 'match-device=driver:mt6763-wlan' "$srcdir"/51-yggdrasil-wlan.conf
+	grep -Fxq 'wifi.wake-on-wlan=2' "$srcdir"/51-yggdrasil-wlan.conf
+}
+
+package() {
+	devicepkg_package "$startdir" "$pkgname"
+	install -Dm644 "$srcdir"/extlinux.conf \
+		"$pkgdir"/boot/extlinux/extlinux.conf
+	install -Dm644 "$srcdir"/51-yggdrasil-wlan.conf \
+		"$pkgdir"/usr/lib/NetworkManager/conf.d/51-yggdrasil-wlan.conf
+}
+
+md1() {
+	pkgdesc="Modem and call audio support for Volla Phone"
+	depends="$pkgname=$pkgver-r$pkgrel modemmanager-volla modemmanager-volla-udev
+		modemmanager-volla-systemd systemd wireplumber-volla
+		modemmanager-mt6293-dual-bearer=1 networkmanager-volla-wwan
+		networkmanager-wwan-scoped-disconnect=1
+		wireplumber-voice-call-ip=4 alsa-ucm-conf-yggdrasil-ip=4"
+	mkdir -p "$subpkgdir"
+}
+
+plasma() {
+	pkgdesc="Plasma Mobile power management for Volla Phone"
+	install_if="$pkgname=$pkgver-r$pkgrel postmarketos-ui-plasma-mobile"
+	depends="$pkgname=$pkgver-r$pkgrel powerdevil-volla"
+	mkdir -p "$subpkgdir"
+}
+
+plasma_md1() {
+	pkgdesc="Plasma Mobile dialer, messaging and call controls for Volla Phone"
+	install_if="$pkgname-md1=$pkgver-r$pkgrel $pkgname-plasma=$pkgver-r$pkgrel systemd"
+	depends="$pkgname-md1=$pkgver-r$pkgrel callaudiod-compat plasma-dialer spacebar"
+	mkdir -p "$subpkgdir"
+}
+
+sha512sums="
+a6da62373a56b1470b39dcff9e49a386032aac49f2079f509873c167157d222ac229c6b1e66fbfbba2c23617b33b4b53da9f810291b6a8dc0e998cbddc2cf71c  deviceinfo
+7c37d8b19e9e1a5dcfe872a529265cfa4236f0dce3b988d611cd783e534161dc080e8380eceb2a273f6a238ea76fa17cc16f6db5217f7c3f107fde975ea5f3d4  51-yggdrasil-wlan.conf
+"
