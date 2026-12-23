@@ -1,0 +1,50 @@
+maintainer="Erik Inkinen <erik.inkinen@erikinkinen.fi>"
+pkgname=firmware-volla-yggdrasil
+pkgdesc="Volla Phone connectivity, camera firmware and MT6293 speech parameters"
+pkgver=1
+pkgrel=0
+url="https://volla.tech"
+arch="aarch64"
+license="proprietary"
+options="!check !strip !archcheck !spdx !tracedeps pmb:cross-native"
+source="
+	ROMv2_lm_patch_1_0_hdr.bin
+	ROMv2_lm_patch_1_1_hdr.bin
+	WIFI_RAM_CODE_6755
+	mt6627_fm_v1_patch.bin
+	mt6627_fm_v1_coeff.bin
+	mt6763_gps.bin
+	mt6293-speech.bin
+	mt6293-speech-v3.bin
+	s5k3p9-3109.bin
+	SOURCE.md
+"
+# The old install_if package would otherwise keep its service and blacklist.
+depends="!device-volla-yggdrasil-radios"
+provides="mt6763-gnss-firmware=1"
+replaces="device-volla-yggdrasil-radios"
+builddir="$srcdir"
+
+package() {
+	local file
+	install -Dm644 "$srcdir"/s5k3p9-3109.bin "$pkgdir"/usr/lib/firmware/samsung/s5k3p9-3109.bin
+	install -Dm644 "$srcdir"/SOURCE.md "$pkgdir"/usr/share/doc/"$pkgname"/SOURCE.md
+	for file in ROMv2_lm_patch_1_0_hdr.bin ROMv2_lm_patch_1_1_hdr.bin \
+		WIFI_RAM_CODE_6755 mt6627_fm_v1_patch.bin mt6627_fm_v1_coeff.bin \
+		mt6763_gps.bin mt6293-speech.bin mt6293-speech-v3.bin; do
+		install -Dm644 "$srcdir"/"$file" "$pkgdir"/usr/lib/firmware/mediatek/mt6763/"$file"
+	done
+}
+
+sha512sums="
+50319f1afe80557024d4e663a2c07086c72f06422697469d7880866da32bbefa1d6b5f83b14958012a8fe547c134185b260be234905c693f74b8faeb38daec27  ROMv2_lm_patch_1_0_hdr.bin
+640aced4bf4a573bff5ff49828fbddbabb4ea3519e44b28dfc4887fb8fbe937fa2e0bfea7cb771338fda909b2bfd40905ef4b3e515f044d94ec57b7c0b98cd18  ROMv2_lm_patch_1_1_hdr.bin
+e0f98307ffbb792c1a88928c77d9a4359eb701ce59640cbc9d779a7195f49b3b0186da9c1179fe93292be484f33c77b567c942f19020a5f43a5738726482cc13  WIFI_RAM_CODE_6755
+11efe49264a329a83fe8b1b86842b9fca808d83178a0abc944b8e88ec1d0f5f2437dcf1539275dd97c2da91af882d7b5316c169caa6ec8adfde3e8a737077aeb  mt6627_fm_v1_patch.bin
+3810cbf39b79c2209866320066df282eff1aef25abfd59edb63d1731b8fbb79447fd6f41e31dc5b9dfd345864503247198eac864e7aab306b64ccba552e3aeda  mt6627_fm_v1_coeff.bin
+c14a386655188c8fdd93bc7bac4e394427a9b9517fd46d0099e21465aafafb87c1d71bafc524c0a49f59be6c32bb8507dc30d608e44d7a11dc29a8fc22a95097  mt6763_gps.bin
+643ffa264d386e83df0ec85969360c34a8353e94b2e41f4fa8c1c6ee6e1d95fd01d8208eb505e6ab0a51b4c9540e0be79c835f66274799e41504ab9248bb4e9f  mt6293-speech.bin
+5282bf3f7cc19ad26adf995fdb07ce94c12bfa43d2971600507c99d5bda07e42e60b0a320364fe991e95aedcb15acc11df05c62b636133914cf0744a46636915  mt6293-speech-v3.bin
+0639954540c1309c38b6b5fddce43d8e1086ad92d58a9440671ab1c983bb61741362c74456912afa991a5cea74609075b859a4226c63f9cf5a925b7cc548a4e4  s5k3p9-3109.bin
+73a1bf97c6e38f317f7d6d8a442e329bbe3ddbe3fedd439196eacfbda4c9daa53b7a117506d84f49330993d40b0d1141d14c8d169c3dde53d503eecbcd33d68f  SOURCE.md
+"
