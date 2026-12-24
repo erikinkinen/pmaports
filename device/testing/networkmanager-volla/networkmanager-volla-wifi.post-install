@@ -1,0 +1,8 @@
+#!/bin/sh
+
+cat >&2 <<EOF
+*
+* Install wpa_supplicant or iwd for Wi-Fi. For iwd, set
+* wifi.backend=iwd in the [device] section of NetworkManager.conf.
+*
+EOF

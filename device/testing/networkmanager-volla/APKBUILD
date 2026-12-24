@@ -1,0 +1,292 @@
+# Based on extra-repos/systemd/networkmanager in pmaports.
+maintainer="Erik Inkinen <erik.inkinen@erikinkinen.fi>"
+pkgname=networkmanager-volla
+pkgver=1.59.3_pre20261222
+pkgrel=0
+pkgdesc="NetworkManager with independent mobile data connections for Volla phones"
+url="https://github.com/erikinkinen/NetworkManager"
+arch="aarch64"
+license="GPL-2.0-or-later"
+provides="networkmanager=$pkgver-r$pkgrel"
+depends_dev="$pkgname=$pkgver-r$pkgrel $pkgname-libs=$pkgver-r$pkgrel"
+makedepends="
+	bash
+	bpftool
+	clang
+	curl-dev
+	dbus-glib-dev
+	gettext-dev
+	gnutls-dev
+	gobject-introspection-dev
+	jansson-dev
+	libbpf-dev
+	libgudev-dev
+	libndp-dev
+	libnl3-dev
+	libnvme-dev
+	libpsl-dev
+	libselinux-dev
+	libxslt
+	linux-headers
+	meson
+	mobile-broadband-provider-info
+	modemmanager-volla-dev
+	newt-dev
+	nss-dev
+	openresolv
+	perl
+	polkit-dev
+	ppp-dev
+	py3-gobject3
+	python3
+	readline-dev
+	systemd-dev
+	util-linux-dev
+	vala
+	wireless-regdb
+	"
+checkdepends="
+	bash
+	dbus
+	iproute2-minimal
+	iproute2-tc
+	py3-dbus
+	"
+install="
+	$pkgname.pre-install
+	$pkgname.pre-upgrade
+	$pkgname.post-install
+	$pkgname.post-upgrade
+	"
+subpackages="
+	$pkgname-dbg
+	$pkgname-libs
+	$pkgname-dev
+	$pkgname-doc
+	$pkgname-lang
+	$pkgname-systemd
+	$pkgname-adsl
+	$pkgname-bluetooth
+	$pkgname-ovs
+	$pkgname-ppp
+	$pkgname-wwan
+	$pkgname-wifi
+	$pkgname-cli
+	$pkgname-tui
+	$pkgname-initrd-generator:initrd_generator
+	$pkgname-bash-completion
+	$pkgname-dnsmasq
+	"
+_commit=186bf525bd8d92e948c30b32edff4e9e6c08773e
+source="
+	$pkgname-github-$_commit.tar.gz::$url/archive/$_commit.tar.gz
+	networkmanager.conf
+	networkmanager.rules
+	"
+builddir="$srcdir/NetworkManager-$_commit"
+_plugindir="usr/lib/NetworkManager/${pkgver%_pre*}-dev"
+
+build() {
+	# pmbootstrap provisions Clang for crossdirect when it is needed for BPF.
+	if [ "$PMB_CROSS" = crossdirect ]; then
+		export CC=clang
+	fi
+	abuild-meson \
+		-Db_lto=false \
+		-Dconfig_dhcp_default=internal \
+		-Dconfig_plugins_default=ifupdown \
+		-Dcrypto=nss \
+		-Ddbus_conf_dir=/usr/share/dbus-1/system.d \
+		-Ddhcpcd=true \
+		-Ddnsmasq=/usr/sbin/dnsmasq \
+		-Ddocs=false \
+		-Difupdown=true \
+		-Diptables=/sbin/iptables \
+		-Diwd=true \
+		-Dlibaudit=no \
+		-Dnft=/usr/sbin/nft \
+		-Dofono=true \
+		-Dpolkit=true \
+		-Dpppd=/usr/sbin/pppd \
+		-Dpppd_plugin_dir=/usr/lib/pppd/2.5.1 \
+		-Dqt=false \
+		-Dselinux=true \
+		-Dsystemdsystemunitdir=/usr/lib/systemd/system \
+		-Dsystemdsystemgeneratordir=/usr/lib/systemd/system-generators \
+		-Dudev_dir=/usr/lib/udev \
+		-Dvapi=true \
+		-Dsession_tracking=systemd \
+		-Dsuspend_resume=systemd \
+		-Dsystemd_journal=true \
+		-Dtests=yes \
+		. output
+	meson compile -C output
+}
+
+check() {
+	local wwan=output/src/core/devices/wwan/libnm-wwan.so
+	output/src/core/NetworkManager --version
+	output/src/nmcli/nmcli --version
+	nm -D --undefined-only "$wwan" > output/wwan-imports
+	grep -qw mm_bearer_get_path output/wwan-imports
+	grep -qw g_dbus_connection_call output/wwan-imports
+	if grep -qw mm_modem_simple_disconnect output/wwan-imports; then
+		error "Unexpected global WWAN disconnect"
+		return 1
+	fi
+	ninja -C output check-local-devices-wwan
+	XDG_RUNTIME_DIR="$(mktemp -d -p "$builddir")" \
+		dbus-run-session -- meson test -C output -t 4 --no-rebuild --print-errorlogs \
+		check-wwan wwan/test-service-providers sym/libnm-wwan.so sym/libnm-device-plugin-wwan.so test-devices-wifi sym/libnm-device-plugin-wifi.so
+}
+
+package() {
+	depends="$pkgname-libs=$pkgver-r$pkgrel dbus"
+	DESTDIR="$pkgdir" meson install --no-rebuild -C output
+
+	# abuild uses the pkg-config version for pc:libnm. APK needs a
+	# prerelease suffix it can order, while the plugin ABI uses -dev.
+	local pc="$pkgdir/usr/lib/pkgconfig/libnm.pc"
+	grep -Fxq "Version: ${_plugindir##*/}" "$pc"
+	sed -i "s/^Version: .*/Version: $pkgver/" "$pc"
+
+	install -m644 -D "$srcdir/networkmanager.conf" "$pkgdir"/etc/NetworkManager/NetworkManager.conf
+
+	# allow plugdev users to modify connections
+	install -m644 -D "$srcdir/networkmanager.rules" \
+		"$pkgdir/usr/share/polkit-1/rules.d/01-org.freedesktop.NetworkManager.settings.modify.system.rules"
+}
+
+dev() {
+	provides="networkmanager-dev=$pkgver-r$pkgrel"
+	default_dev
+
+	amove usr/share/dbus-1/interfaces/*.xml
+}
+
+libs() {
+	provides="libnm=$pkgver-r$pkgrel"
+	pkgdesc="GObject-based client library for NetworkManager"
+	depends=""
+
+	amove usr/lib/libnm.so*
+}
+
+adsl() {
+	provides="networkmanager-adsl=$pkgver-r$pkgrel"
+	depends="$pkgname=$pkgver-r$pkgrel"
+	_default_plugin
+	pkgdesc="ADSL device plugin for NetworkManager"
+	install_if="$pkgname=$pkgver-r$pkgrel ppp-pppoe"
+}
+
+bluetooth() {
+	provides="networkmanager-bluetooth=$pkgver-r$pkgrel"
+	depends="$pkgname=$pkgver-r$pkgrel"
+	_default_plugin
+	pkgdesc="Bluetooth device plugin for NetworkManager"
+	install_if="$pkgname=$pkgver-r$pkgrel bluez"
+}
+
+ovs() {
+	provides="networkmanager-ovs=$pkgver-r$pkgrel"
+	depends="$pkgname=$pkgver-r$pkgrel"
+	_default_plugin
+	pkgdesc="Open vSwitch device plugin for NetworkManager"
+	install_if="$pkgname=$pkgver-r$pkgrel openvswitch"
+}
+
+ppp() {
+	provides="networkmanager-ppp=$pkgver-r$pkgrel"
+	depends="$pkgname=$pkgver-r$pkgrel"
+	pkgdesc="PPP plugin for NetworkManager"
+	install_if="$pkgname=$pkgver-r$pkgrel ppp"
+
+	amove $_plugindir/libnm-ppp-plugin.so
+	amove usr/lib/pppd/*/nm-pppd-plugin.so
+}
+
+wifi() {
+	provides="networkmanager-wifi=$pkgver-r$pkgrel"
+	depends="$pkgname=$pkgver-r$pkgrel"
+	_default_plugin
+	pkgdesc="WiFi device plugin for NetworkManager"
+	install_if="$pkgname=$pkgver-r$pkgrel wireless-regdb"
+	install="$subpkgname.post-install"
+}
+
+wwan() {
+	provides="networkmanager-wwan=$pkgver-r$pkgrel networkmanager-wwan-scoped-disconnect=1"
+	depends="$pkgname=$pkgver-r$pkgrel"
+	_default_plugin
+	pkgdesc="Mobile broadband device plugin for NetworkManager"
+	install_if="$pkgname=$pkgver-r$pkgrel mobile-broadband-provider-info"
+}
+
+cli() {
+	provides="networkmanager-cli=$pkgver-r$pkgrel"
+	pkgdesc="$pkgdesc (command line interface)"
+	depends="$pkgname=$pkgver-r$pkgrel"
+
+	amove usr/bin/nmcli
+}
+
+tui() {
+	provides="networkmanager-tui=$pkgver-r$pkgrel"
+	pkgdesc="$pkgdesc (text-based user interface)"
+	depends="$pkgname=$pkgver-r$pkgrel"
+
+	amove usr/bin/nmtui*
+}
+
+initrd_generator() {
+	provides="networkmanager-initrd-generator=$pkgver-r$pkgrel"
+	pkgdesc="Early boot NetworkManager configuration generator"
+	depends=""
+
+	amove usr/libexec/nm-initrd-generator
+}
+
+dnsmasq() {
+	provides="networkmanager-dnsmasq=$pkgver-r$pkgrel"
+	pkgdesc="Support for NetworkManager dnsmasq features"
+	install_if="$pkgname=$pkgver-r$pkgrel dnsmasq"
+	depends="dnsmasq-dnssec-dbus"
+
+	mkdir -p "$subpkgdir"
+}
+
+_default_plugin() {
+	amove $_plugindir/libnm*-${subpkgname#"$pkgname"-}.so
+}
+
+dbg() {
+	provides="networkmanager-dbg=$pkgver-r$pkgrel"
+	default_dbg
+}
+
+doc() {
+	provides="networkmanager-doc=$pkgver-r$pkgrel"
+	default_doc
+}
+
+lang() {
+	provides="networkmanager-lang=$pkgver-r$pkgrel"
+	default_lang
+}
+
+systemd() {
+	provides="networkmanager-systemd=$pkgver-r$pkgrel"
+	default_systemd
+}
+
+bashcomp() {
+	provides="networkmanager-bash-completion=$pkgver-r$pkgrel"
+	default_bashcomp
+}
+
+sha512sums="
+ddfb2087f807a659d7d8692aed56ea032a4cc595d20d4555a6135f10d9180e7a1285fb7658cc4d4c4a817e249fe638a5d7292a7e457381ca339a81e56c5d12b9  networkmanager-volla-github-186bf525bd8d92e948c30b32edff4e9e6c08773e.tar.gz
+0f79016bf717dea43830962f524deae8d1cedc274376e40bd912ebe63208c5b1c3b7a5aa14379da19020c587dbd5588df2f0066ca1540070a226983a43e4159b  networkmanager.conf
+22dfa5b071891ba16b9a8b90a1964d56e370cb640d78191934ae802e568f92c299b9d4d965f7081fb36a8c09378bfb0b33193b2332cbdc28c6799b152128c214  networkmanager.rules
+"
