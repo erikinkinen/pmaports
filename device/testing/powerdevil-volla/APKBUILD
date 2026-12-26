@@ -1,0 +1,103 @@
+# Based on Alpine community/powerdevil at 383e4eed1b27.
+maintainer="Erik Inkinen <erik.inkinen@erikinkinen.fi>"
+pkgname=powerdevil-volla
+pkgver=6.8.4
+pkgrel=0
+pkgdesc="Plasma power management with dark resume support for Volla phones"
+arch="aarch64"
+url="https://invent.kde.org/plasma/powerdevil"
+license="GPL-2.0-or-later AND LGPL-2.0-or-later AND (LGPL-2.1-only OR LGPL-3.0-only)"
+provides="powerdevil=$pkgver-r$pkgrel"
+depends="upower"
+depends_dev="
+	bluez-qt-dev
+	ddcutil-dev
+	eudev-dev
+	kauth-dev
+	kcmutils-dev
+	kconfig-dev
+	kcrash-dev
+	kdbusaddons-dev
+	kglobalaccel-dev
+	ki18n-dev
+	kidletime-dev
+	kio-dev
+	kirigami-dev
+	kitemmodels-dev
+	knotifications-dev
+	knotifyconfig-dev
+	kwayland-dev
+	libkscreen-dev
+	networkmanager-qt-dev
+	plasma-activities-dev
+	plasma-workspace-dev
+	qt6-qtbase-dev
+	solid-dev
+	"
+makedepends="$depends_dev
+	extra-cmake-modules
+	kdoctools-dev
+	libcap-utils
+	samurai
+	"
+checkdepends="bash"
+subpackages="$pkgname-systemd $pkgname-dev $pkgname-libs $pkgname-doc $pkgname-lang"
+# Arm wakeup_count for deep sleep so background wakes leave the display off.
+source="
+	https://download.kde.org/stable/plasma/$pkgver/powerdevil-$pkgver.tar.xz
+	revert-e49f9ae7.patch
+	"
+builddir="$srcdir/powerdevil-$pkgver"
+
+build() {
+	# Kirigami probes OpenMP. Use the target GCC headers missing from crossdirect.
+	if [ "$PMB_CROSS" = crossdirect ]; then
+		export CFLAGS="$CFLAGS -idirafter $(/usr/bin/gcc -print-file-name=include)"
+		export CXXFLAGS="$CXXFLAGS -idirafter $(/usr/bin/g++ -print-file-name=include) -idirafter /usr/include/c++/$(/usr/bin/g++ -dumpfullversion)"
+	fi
+
+	cmake -B build -G Ninja \
+		-DCMAKE_BUILD_TYPE=RelWithDebInfo \
+		-DCMAKE_INSTALL_PREFIX=/usr \
+		-DCMAKE_INSTALL_LIBDIR=lib
+	cmake --build build
+}
+
+check() {
+	ctest --test-dir build -E "migrateconfig_test(1_default_configs_can_suspend_to_ram|2_activities|2a_activities_no_double_migration|3_profiles|4_profiles_more)|batteryitemtest"
+}
+
+package() {
+	depends="$depends $pkgname-libs=$pkgver-r$pkgrel"
+	DESTDIR="$pkgdir" cmake --install build
+}
+
+systemd() {
+	provides="powerdevil-systemd=$pkgver-r$pkgrel"
+	default_systemd
+}
+
+dev() {
+	provides="powerdevil-dev=$pkgver-r$pkgrel"
+	default_dev
+}
+
+libs() {
+	provides="powerdevil-libs=$pkgver-r$pkgrel"
+	default_libs
+}
+
+doc() {
+	provides="powerdevil-doc=$pkgver-r$pkgrel"
+	default_doc
+}
+
+lang() {
+	provides="powerdevil-lang=$pkgver-r$pkgrel"
+	default_lang
+}
+
+sha512sums="
+16f7a6bc23abea6e01a9ab5f5e70f19e268d7d37903be381371a002c45afe8b1231dbfc5958ada8c5a86a782540e204ec5c7d8569b226833a5a08e0d3661209b  powerdevil-6.8.4.tar.xz
+7196962956de7ae6c7a7b5fd40f88ad948cb650ef58f7536e6f95ee1ed608eb724038fabc3a4ec2c5e786e0883b64d6f3cc5aa1a9eb8f1c37631697ba8d7c298  revert-e49f9ae7.patch
+"
