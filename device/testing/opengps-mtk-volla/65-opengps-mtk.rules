@@ -1,0 +1,2 @@
+SUBSYSTEM=="gnss", KERNEL=="gnss[0-9]*", DRIVERS=="mt6763-gnss", GROUP="opengps", MODE="0660"
+KERNEL=="stpgps", GROUP="opengps", MODE="0660"

@@ -1,0 +1,32 @@
+[Unit]
+Description=MediaTek GPS navigation
+Requires=opengps-mtk.socket
+After=opengps-mtk.socket
+ConditionPathExistsGlob=|/dev/gnss[0-9]*
+ConditionPathExists=|/dev/stpgps
+
+[Service]
+Type=exec
+DynamicUser=yes
+SupplementaryGroups=opengps
+Environment=OPENBLAS_NUM_THREADS=1
+ExecStart=/usr/libexec/opengps/nmea-socket --systemd -- /usr/bin/python3 -Bs /usr/libexec/opengps/ogps.py --nmea
+DevicePolicy=closed
+DeviceAllow=char-gnss rw
+DeviceAllow=/dev/stpgps rw
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictSUIDSGID=yes
+LockPersonality=yes
+ProtectKernelLogs=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+LimitCORE=0
+UMask=0077
+TimeoutStopSec=5s
+StandardOutput=null

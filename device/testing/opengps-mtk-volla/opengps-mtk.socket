@@ -1,0 +1,12 @@
+[Unit]
+Description=Local MediaTek GPS fixes for GeoClue
+
+[Socket]
+ListenStream=/run/opengps-mtk.sock
+SocketMode=0660
+SocketGroup=geoclue
+Accept=no
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

@@ -1,0 +1,61 @@
+maintainer="Erik Inkinen <erik.inkinen@erikinkinen.fi>"
+pkgname=opengps-mtk-volla
+# Upstream has no release tags. Use the date of the base snapshot.
+pkgver=0_git20261110
+pkgrel=0
+pkgdesc="Native MediaTek GPS receiver and on-demand GeoClue NMEA source"
+url="https://github.com/erikinkinen/opengps-mtk"
+arch="aarch64"
+license="GPL-2.0-or-later AND GPL-2.0-only"
+provides="opengps-mtk=$pkgver-r$pkgrel"
+depends="geoclue py3-numpy python3 systemd"
+checkdepends="python3"
+_commit=d04cf3b906effa1653542aefcb6f0f7e9f9fa543
+source="
+	$pkgname-github-$_commit.tar.gz::$url/archive/$_commit.tar.gz
+	60-opengps.conf
+	65-opengps-mtk.rules
+	80-opengps-mtk.preset
+	opengps.conf
+	opengps-mtk.service
+	opengps-mtk.socket
+"
+builddir="$srcdir/opengps-mtk-$_commit"
+
+build() {
+	make
+}
+
+check() {
+	python3 -IB tests/check-bridge.py ./nmea-socket
+	python3 -IB -m compileall -q opengps
+	grep -Fxq 'enable opengps-mtk.socket' "$srcdir"/80-opengps-mtk.preset
+	grep -Fxq 'SocketGroup=geoclue' "$srcdir"/opengps-mtk.socket
+	grep -Fxq 'ListenStream=/run/opengps-mtk.sock' "$srcdir"/opengps-mtk.socket
+	grep -Fxq 'nmea-socket=/run/opengps-mtk.sock' "$srcdir"/60-opengps.conf
+}
+
+package() {
+	local module
+	for module in engine ephem fwextract fwload gpscfg mt6755 mt6763 mtkboot mtkfix navmsg ogps pvt stpgps; do
+		install -Dm644 opengps/"$module".py "$pkgdir"/usr/libexec/opengps/"$module".py
+	done
+	install -Dm755 nmea-socket "$pkgdir"/usr/libexec/opengps/nmea-socket
+	install -Dm644 LICENSE "$pkgdir"/usr/share/licenses/"$pkgname"/LICENSE
+	install -Dm644 "$srcdir"/opengps-mtk.service "$pkgdir"/usr/lib/systemd/system/opengps-mtk.service
+	install -Dm644 "$srcdir"/opengps-mtk.socket "$pkgdir"/usr/lib/systemd/system/opengps-mtk.socket
+	install -Dm644 "$srcdir"/80-opengps-mtk.preset "$pkgdir"/usr/lib/systemd/system-preset/80-opengps-mtk.preset
+	install -Dm644 "$srcdir"/65-opengps-mtk.rules "$pkgdir"/usr/lib/udev/rules.d/65-opengps-mtk.rules
+	install -Dm644 "$srcdir"/opengps.conf "$pkgdir"/usr/lib/sysusers.d/opengps.conf
+	install -Dm644 "$srcdir"/60-opengps.conf "$pkgdir"/etc/geoclue/conf.d/60-opengps.conf
+}
+
+sha512sums="
+26a120564bbf24e8ead46e22a62b8185d550b630ce6a57fddf20b2d96a343d3755b6730d3366967f6cf2a27aaae82e55048a4571aad3749095120549826c0bc4  opengps-mtk-volla-github-d04cf3b906effa1653542aefcb6f0f7e9f9fa543.tar.gz
+a2e794d82bf975b0dd4ad3536d83e2867b405344a5c861623e41d138e685fe525460cc209fb4c4395cbed8825b662ff48309f8892055d28e5fa08ae603d110cf  60-opengps.conf
+2f20d510a7cf0af91ec59074df23fee1a9e5bd705697d61b1d9d413c680c9f3229ea22c99b837d31d57fbe3607c567a29c26455e3da78364d9f462ca03b589f4  65-opengps-mtk.rules
+7060d74651098015debb3b4c02a1ba0f249d9f98ebe96ab14b7d4812325f86c95132139cc6399ae4aac6beea021fb44b0d3d18d762001e06d66c04bb9bd3e637  80-opengps-mtk.preset
+2e8ca8fa3413df02d72beebc85e3c1cbeab2613d74f58df517cbdfd7b01d1abcd2ac59b734a8084413f74a698db58c0bc827c1eb593ca98bb71b0a90700046b1  opengps.conf
+fb73825c3a982a2027c5773b18d0263cb8ca732cd9582817c84c117aa4cb7f55d4072f507209264b84b2629192329b4b3185144df500211fbe6f4a21999d9f51  opengps-mtk.service
+b33743e3205e5cd4c077e57695ca1be150b1b597eebce4679a055fc2b7444728ffa4d58ba4146519349ee2fc549e6f84147fb6f1bc520def17a3028280aa10c9  opengps-mtk.socket
+"
