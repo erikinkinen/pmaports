@@ -1,11 +1,11 @@
-# Forked from Alpine for temporary downstream patches
+# Keep libcamera and its IPA on the same volla-mainline revision.
 maintainer="Robert Mader <robert.mader@collabora.com>"
 pkgname=libcamera
 _pkgver=0.8.0
-pkgver=9999$_pkgver
-pkgrel=1
+pkgver=9999${_pkgver}_git20261229
+pkgrel=0
 pkgdesc="Linux camera framework"
-url="https://libcamera.org/"
+url="https://github.com/erikinkinen/libcamera"
 arch="all"
 license="LGPL-2.1-or-later AND GPL-2.0-or-later"
 # upstream calls 'date' with a non-POSIX option so we pull in coreutils
@@ -23,10 +23,10 @@ makedepends="
 	libunwind-dev
 	libyuv-dev
 	linux-headers
+	mesa-dev
 	meson
 	py3-jinja2
 	py3-ply
-	py3-pybind11-dev
 	py3-sphinx
 	py3-sphinxcontrib-doxylink
 	py3-yaml
@@ -58,16 +58,19 @@ _tuning_files="
 	s5k3l6xx.yaml
 	s5kjn1.yaml
 	"
-source="https://gitlab.freedesktop.org/camera/libcamera/-/archive/v$_pkgver/libcamera-v$_pkgver.tar.gz
-	0001-libcamera-software_isp-Allow-limiting-output-sizes.patch
-	0002-libcamera-Add-quad-Bayer-CFA-layout-support.patch
+# Alpine edge ships Python 3.15 but its py3-pybind11-dev still requires
+# Python 3.14. Use the header-only dependency until the rebuild lands.
+_pybindver=3.1.0
+_commit=74f9404ee4e08885c38818747b89a523ef9ee083
+source="
+	$pkgname-github-$_commit.tar.gz::$url/archive/$_commit.tar.gz
+	py3-pybind11-$_pybindver.tar.gz::https://github.com/pybind/pybind11/archive/v$_pybindver.tar.gz
 	qcam.desktop
 	$_tuning_files
 	"
-builddir="$srcdir/$pkgname-v$_pkgver"
-# gstreamer tests fail
+builddir="$srcdir/$pkgname-$_commit"
 # manual strip because ipa .sign files depend on the file contents- have to re-sign after strip
-options="!strip !check"
+options="!strip"
 
 case "$CARCH" in
 arm*|aarch64)
@@ -77,8 +80,18 @@ arm*|aarch64)
 esac
 
 build() {
+	local headers="$srcdir/pybind11-$_pybindver"
+	sed -e "s|@prefix_for_pc_file@|$headers|g" \
+		-e 's|@includedir_for_pc_file@|${prefix}/include|g' \
+		-e 's|@PROJECT_NAME@|pybind11|g' \
+		-e "s|@PROJECT_VERSION@|$_pybindver|g" \
+		"$headers/tools/pybind11.pc.in" > "$headers/pybind11.pc"
+	export PKG_CONFIG_PATH="$headers${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+
 	abuild-meson \
+		-Dpycamera=enabled \
 		-Dv4l2=true \
+		-Dsoftisp-gpu=enabled \
 		-Dwerror=false \
 		-Ddocumentation=disabled \
 		. output
@@ -86,7 +99,12 @@ build() {
 }
 
 check() {
-	meson test -C output --print-errorlogs
+	# Keep the test-only VIMC pipeline out of the installed library.
+	${CXX:-g++} -std=c++20 -Isrc/libcamera/pipeline/simple \
+		test/pipeline/contrast-af.cpp src/libcamera/pipeline/simple/contrast_af.cpp \
+		-o output/contrast-af
+	./output/contrast-af
+	test -s output/src/ipa/softisp/ipa_softisp.so
 }
 
 package() {
@@ -108,6 +126,7 @@ ipa() {
 	depends="$pkgname=$pkgver-r$pkgrel"
 	install_if="$pkgname=$pkgver-r$pkgrel"
 
+	test -s "$pkgdir"/usr/share/libcamera/ipa/softisp/ov16885.yaml
 	amove usr/lib/libcamera/ipa
 	amove usr/share/libcamera/ipa
 
@@ -166,9 +185,8 @@ py3() {
 
 
 sha512sums="
-21ada092a1944c3476e0a254fe82d2775d2eb833d931dd051bd551a9f12ae596b3cd57f3792335d4ad86479e2247d23056d30e2631aa620897d067002c88e060  libcamera-v0.8.0.tar.gz
-e255545cdc1d3d0e68fd40c504d2c2a24ec9a89de9e26842e05cc6046cf79615be87b0b9f80a3637b1f130c0404ff5e0f7df5136334b05c1d4e24e3290738223  0001-libcamera-software_isp-Allow-limiting-output-sizes.patch
-7918e3e2eed6ea6413936c30c88b752ba7c2da568c75236b2f5740e311b7b16fc6b4cc21413f4751af252843d0b98ad45ca41033e65686a9e9cdfa8d05f467c2  0002-libcamera-Add-quad-Bayer-CFA-layout-support.patch
+2b0250743bca26a248e05ac1f2f5a59fe042809cbaa207b7d77ccfccd50f5eef4be090fb13d97e12696178b7c84d4672c3a32722eccf3ab1f51c5284273d3640  libcamera-github-74f9404ee4e08885c38818747b89a523ef9ee083.tar.gz
+a79f7ed52d23c27325f37c50926bd0d0561aafefcf847219ed1378ba0a5a94479e15943e4da49117606695f40762b21ddcc8c32a6b8be61afc6de503c635af74  py3-pybind11-3.1.0.tar.gz
 22167a4eceb6d1b40b0b7c45fdf116c71684f5340de7f767535cb8e160ad9d2ae0f00cb3d461f73a344520a48a4641cf46226841d78bee06bfbfd2a91337f754  qcam.desktop
 926933ed5aa6bc005471d8ddbbf49afaeb5034ac776c78bcba6655adc05b68be858923aac7887f8a8451a424113ed4d11c78856229a728abf031ebe747684e14  hi846.yaml
 4942edd551dcf51630246f71e600c17760d3574d5d45e5530d6cfeefe2c9ab1a812fbe220f8e89d92e19a499c592b2507c801ca4eb74cd15fcecb60bff5c650b  imx355.yaml
