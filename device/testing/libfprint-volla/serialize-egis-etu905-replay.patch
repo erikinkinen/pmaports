@@ -1,0 +1,16 @@
+Run the Egis ETU905 cancellation replay on its own. Under concurrent
+QEMU load, umockdev 0.20.0 can process the cancellation before the
+recorded transfer submission. The next USB command then times out.
+Keep both cancellation checks and the driver unchanged.
+
+--- a/tests/meson.build
++++ b/tests/meson.build
+@@ -52,7 +52,7 @@
+     'nb1010': {},
+     'egis0570': {},
+     'egismoc': {},
+-    'egis_etu905': {},
++    'egis_etu905': { 'is_parallel': false },
+     'egismoc-05a1': {},
+     'egismoc-0586': {},
+     'egismoc-0587': {},

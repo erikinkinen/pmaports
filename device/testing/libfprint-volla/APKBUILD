@@ -1,0 +1,82 @@
+# Based on Alpine community/libfprint 1.94.9-r1.
+# Contributor: Timo Teräs <timo.teras@iki.fi>
+# Contributor: Jakub Jirutka <jakub@jirutka.cz>
+maintainer="Erik Inkinen <erik.inkinen@erikinkinen.fi>"
+pkgname=libfprint-volla
+pkgver=1.94.100
+pkgrel=0
+pkgdesc="Fingerprint reader library with native FocalTech FT9362 support"
+url="https://github.com/erikinkinen/libfprint"
+arch="aarch64"
+license="LGPL-2.1-or-later"
+provides="libfprint=$pkgver-r$pkgrel"
+makedepends="
+	abuild-meson
+	eudev-dev
+	glib-dev
+	gobject-introspection-dev
+	libgudev-dev
+	libgusb-dev
+	linux-headers
+	openssl-dev
+	pixman-dev
+	python3
+	"
+checkdepends="py3-cairo py3-gobject3 umockdev"
+subpackages="$pkgname-dev $pkgname-udev $pkgname-systemd"
+_commit=dc6711d8fc03eafcc1d7e6e56be0bad8189c1b64
+source="
+	$pkgname-github-$_commit.tar.gz::$url/archive/$_commit.tar.gz
+	hack-generate-rules-instead-of-hwdb.patch
+	serialize-egis-etu905-replay.patch
+	ft9362.conf
+	"
+builddir="$srcdir/libfprint-$_commit"
+
+build() {
+	abuild-meson \
+		-Dgtk-examples=false \
+		-Ddoc=false \
+		-Dudev_hwdb=disabled \
+		-Dudev_rules=enabled \
+		-Dinstalled-tests=false \
+		. output
+	meson compile -C output
+	HACK_GEN_RULES=1 ./output/libfprint/fprint-list-udev-hwdb > 60-fprint-autosuspend.rules
+}
+
+check() {
+	local multiplier=5
+	# Replaying USB and SPI recordings under QEMU can take over 75 seconds.
+	if [ "$PMB_CROSS" = crossdirect ]; then
+		multiplier=20
+	fi
+	test -s 60-fprint-autosuspend.rules
+	test -x output/tests/test-ft9362
+	test -x output/tests/test-sam7
+	meson test -C output --print-errorlogs --no-stdsplit --timeout-multiplier "$multiplier"
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install -C output --no-rebuild
+	install -Dm644 60-fprint-autosuspend.rules -t "$pkgdir"/usr/lib/udev/rules.d/
+	install -Dm644 "$srcdir"/ft9362.conf \
+		"$pkgdir"/usr/lib/systemd/system/fprintd.service.d/ft9362.conf
+}
+
+dev() {
+	provides="libfprint-dev=$pkgver-r$pkgrel"
+	default_dev
+}
+
+udev() {
+	provides="libfprint-udev=$pkgver-r$pkgrel"
+	default_udev
+}
+
+sha512sums="
+e25f2f0f60d984379a8c7ee0182293fc8a3810394ea7aac63ab675a46f78d28d8d2cf2ef94532463b48fe38e5bcbde3403548161350cf35ea1b37cc220849f21  libfprint-volla-github-dc6711d8fc03eafcc1d7e6e56be0bad8189c1b64.tar.gz
+5997cb0e3bfc0f625a0803d2d59fa55ce34baf7aee7c4fb3d82c74ea680d916a4e1294bbaf97a4567053672f1115d51f2a8b887927af063e2750e6a0e40d8d64  hack-generate-rules-instead-of-hwdb.patch
+a0a9163a4b31c5c937783d043eb7809b5fab25c668149fd63ea54b1ec1981fc7e3966e621ddb4d8611d5c1d25fede617281960132d5cc3e15e2d3e94bee9b82e  serialize-egis-etu905-replay.patch
+8fab02b65e88e4d0563504ed696fd8dfcc52ffe4eb2869044a3c71a2d182847fe3d21d34208e98ef4cb58aef01dbfadd838837b75077be257515f4ccac60a74b  ft9362.conf
+"
